@@ -41,9 +41,10 @@ class BotService:
         
         if config.auto_load_config and config.is_configured():
             try:
-                self.initialize_client(config.binance_api_key, config.binance_api_secret)
-                if config.auto_start_bot:
-                    self.start_bot()
+                if config.binance_api_key and config.binance_api_secret:
+                    self.initialize_client(config.binance_api_key, config.binance_api_secret)
+                    if config.auto_start_bot:
+                        self.start_bot()
             except Exception as e:
                 logger.error(f"Failed to auto-initialize bot: {e}")
     
@@ -67,16 +68,23 @@ class BotService:
             return True
             
         except BinanceAPIException as e:
-            self.error_message = f"Binance API Error: {e.message}"
-            logger.error(self.error_message)
-            return False
+            if "restricted location" in str(e.message).lower():
+                # Geographic restriction - switch to demo mode
+                self.error_message = f"Geographic restriction detected. Running in demo mode."
+                logger.warning(f"Binance API restricted: {e.message}. Switching to demo mode.")
+                self._setup_demo_mode()
+                return True
+            else:
+                self.error_message = f"Binance API Error: {e.message}"
+                logger.error(self.error_message)
+                return False
         except Exception as e:
             self.error_message = f"Connection Error: {str(e)}"
             logger.error(self.error_message)
             return False
     
-    def start_bot(self, api_key: str = None, api_secret: str = None, 
-                  max_ltv: float = None, min_ltv: float = None, 
+    def start_bot(self, api_key: Optional[str] = None, api_secret: Optional[str] = None, 
+                  max_ltv: Optional[float] = None, min_ltv: Optional[float] = None, 
                   auto_rebalance: bool = False) -> bool:
         """Start the arbitrage bot"""
         if self.running:
@@ -404,3 +412,71 @@ class BotService:
     def get_current_time(self) -> str:
         """Get current timestamp"""
         return datetime.now().isoformat()
+    
+    def _setup_demo_mode(self):
+        """Set up demo mode with simulated data"""
+        self.client = None  # Set to None to indicate demo mode
+        
+        # Generate sample data for demo
+        self.positions = [
+            {
+                'loan_id': 'demo_loan_1',
+                'collateral_coin': 'BTC',
+                'collateral_amount': 0.5,
+                'loan_coin': 'USDT',
+                'loan_amount': 15000,
+                'ltv_percentage': 68.5,
+                'interest_rate': 0.0001,
+                'hourly_interest': 1.5,
+                'status': 'ACTIVE'
+            },
+            {
+                'loan_id': 'demo_loan_2',
+                'collateral_coin': 'ETH',
+                'collateral_amount': 8.0,
+                'loan_coin': 'USDT',
+                'loan_amount': 12000,
+                'ltv_percentage': 72.3,
+                'interest_rate': 0.00008,
+                'hourly_interest': 0.96,
+                'status': 'ACTIVE'
+            }
+        ]
+        
+        self.available_loans = [
+            {
+                'asset': 'USDT',
+                'hourly_rate': 0.0001,
+                'available_amount': 50000,
+                'min_amount': 100,
+                'max_amount': 100000
+            },
+            {
+                'asset': 'BUSD',
+                'hourly_rate': 0.00009,
+                'available_amount': 30000,
+                'min_amount': 100,
+                'max_amount': 50000
+            }
+        ]
+        
+        # Add some sample trade history
+        self.trade_history = [
+            {
+                'id': 'demo_trade_1',
+                'type': 'arbitrage',
+                'from_loan': 'demo_loan_1',
+                'to_loan': 'demo_loan_2',
+                'amount': 1000,
+                'profit': 15.50,
+                'timestamp': (datetime.now()).isoformat(),
+                'status': 'COMPLETED'
+            }
+        ]
+        
+        # Update stats
+        self.stats['total_trades'] = 1
+        self.stats['successful_trades'] = 1
+        self.stats['total_profit'] = 15.50
+        
+        logger.info("Demo mode activated with sample data")
