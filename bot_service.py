@@ -39,7 +39,7 @@ class BotService:
             'uptime': 0
         }
         
-        if config.auto_load_config and config.is_configured():
+        if config.auto_load_config and config.is_configured() and not config.skip_startup_connection:
             try:
                 if config.binance_api_key and config.binance_api_secret:
                     self.initialize_client(config.binance_api_key, config.binance_api_secret)

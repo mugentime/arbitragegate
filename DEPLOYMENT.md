@@ -48,6 +48,7 @@ BINANCE_API_KEY=your_actual_api_key_here
 BINANCE_API_SECRET=your_actual_secret_here
 USE_TESTNET=false
 AUTO_START_BOT=false
+SKIP_STARTUP_CONNECTION=false
 DEFAULT_MAX_LTV=0.75
 DEFAULT_MIN_LTV=0.50
 UPDATE_INTERVAL=60
@@ -74,6 +75,7 @@ UPDATE_INTERVAL=60
 | `BINANCE_API_SECRET` | Your Binance API secret | - | Yes |
 | `USE_TESTNET` | Use Binance testnet | false | No |
 | `AUTO_START_BOT` | Auto-start bot on deploy | false | No |
+| `SKIP_STARTUP_CONNECTION` | Skip Binance connection on startup | false | No |
 | `DEFAULT_MAX_LTV` | Maximum LTV threshold | 0.75 | No |
 | `DEFAULT_MIN_LTV` | Minimum LTV threshold | 0.50 | No |
 | `UPDATE_INTERVAL` | Update interval (seconds) | 60 | No |

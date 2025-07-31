@@ -10,6 +10,7 @@ class Config:
         self.use_testnet = os.getenv("USE_TESTNET", "false").lower() == "true"
         self.environment = os.getenv("ENVIRONMENT", "development")
         self.auto_start_bot = os.getenv("AUTO_START_BOT", "false").lower() == "true"
+        self.skip_startup_connection = os.getenv("SKIP_STARTUP_CONNECTION", "false").lower() == "true"
         self.skip_api_setup = os.getenv("SKIP_API_SETUP", "false").lower() == "true"
         self.auto_load_config = os.getenv("AUTO_LOAD_CONFIG", "true").lower() == "true"
         self.log_level = os.getenv("LOG_LEVEL", "INFO").upper()
