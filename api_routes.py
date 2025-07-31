@@ -273,7 +273,7 @@ def execute_manual_arbitrage():
             from_loan_id=from_loan_id,
             to_loan_id=to_loan_id,
             transfer_amount=float(transfer_amount),
-            **data
+            expected_profit=data.get('expected_profit', 0)
         )
         
         return jsonify(result)
