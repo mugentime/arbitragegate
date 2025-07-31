@@ -265,8 +265,10 @@ class BotService:
         # Compare interest rates between positions
         for i, pos1 in enumerate(self.positions):
             for pos2 in self.positions[i+1:]:
-                rate_diff = pos2['hourly_rate'] - pos1['hourly_rate']
-                if abs(rate_diff) > 0.0001:  # Minimum profitable spread
+                rate1 = pos1.get('hourly_interest', pos1.get('hourly_rate', 0))
+                rate2 = pos2.get('hourly_interest', pos2.get('hourly_rate', 0))
+                rate_diff = rate2 - rate1
+                if abs(rate_diff) > 0.1:  # Minimum profitable spread
                     opportunities.append({
                         'type': 'RATE_ARBITRAGE',
                         'from_loan_id': pos1['loan_id'],
@@ -274,9 +276,9 @@ class BotService:
                         'from_coin': pos1['loan_coin'],
                         'to_coin': pos2['loan_coin'],
                         'rate_spread': rate_diff,
-                        'transfer_amount': min(pos1['total_debt'], pos2['collateral_amount']),
-                        'expected_profit': rate_diff * min(pos1['total_debt'], pos2['collateral_amount']),
-                        'confidence': 'HIGH' if abs(rate_diff) > 0.001 else 'MEDIUM'
+                        'transfer_amount': min(pos1.get('loan_amount', 0), pos2.get('collateral_amount', 0)),
+                        'expected_profit': rate_diff * min(pos1.get('loan_amount', 0), pos2.get('collateral_amount', 0)) * 24,
+                        'confidence': 'HIGH' if abs(rate_diff) > 0.5 else 'MEDIUM'
                     })
         
         return opportunities
@@ -425,9 +427,11 @@ class BotService:
                 'collateral_amount': 0.5,
                 'loan_coin': 'USDT',
                 'loan_amount': 15000,
+                'total_debt': 15000,
                 'ltv_percentage': 68.5,
                 'interest_rate': 0.0001,
                 'hourly_interest': 1.5,
+                'risk_level': 'MEDIUM',
                 'status': 'ACTIVE'
             },
             {
@@ -436,9 +440,11 @@ class BotService:
                 'collateral_amount': 8.0,
                 'loan_coin': 'USDT',
                 'loan_amount': 12000,
+                'total_debt': 12000,
                 'ltv_percentage': 72.3,
                 'interest_rate': 0.00008,
                 'hourly_interest': 0.96,
+                'risk_level': 'HIGH',
                 'status': 'ACTIVE'
             }
         ]
