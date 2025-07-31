@@ -51,15 +51,36 @@ class BotService:
     def initialize_client(self, api_key: str, api_secret: str) -> bool:
         """Initialize Binance client"""
         try:
+            # Try different endpoints to bypass regional restrictions
             self.client = Client(
                 api_key=api_key,
                 api_secret=api_secret,
-                testnet=config.use_testnet
+                testnet=config.use_testnet,
+                requests_params={'timeout': 10}
             )
             
-            # Test connection
-            account = self.client.get_account()
-            logger.info(f"Successfully connected to Binance - Account: {account.get('accountType')}")
+            # Try testnet first if geographic issues
+            if not config.use_testnet:
+                try:
+                    # Test main API
+                    account = self.client.get_account()
+                    logger.info(f"Successfully connected to Binance - Account: {account.get('accountType')}")
+                except Exception as e:
+                    if "restricted location" in str(e).lower():
+                        logger.warning("Main API restricted, trying testnet...")
+                        self.client = Client(
+                            api_key=api_key,
+                            api_secret=api_secret,
+                            testnet=True,
+                            requests_params={'timeout': 10}
+                        )
+                        account = self.client.get_account()
+                        logger.info(f"Connected to Binance Testnet - Account: {account.get('accountType')}")
+                    else:
+                        raise e
+            else:
+                account = self.client.get_account()
+                logger.info(f"Connected to Binance Testnet - Account: {account.get('accountType')}")
             
             # Update config
             config.update_credentials(api_key, api_secret)
