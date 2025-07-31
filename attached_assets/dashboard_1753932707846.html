@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Binance Flexible Loan Arbitrage Bot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 10px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-box:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-value {
+            font-size: 2.2rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            opacity: 0.9;
+            font-size: 0.9rem;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+            color: white;
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 12px;
+            border-radius: 6px;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            color: white;
+        }
+
+        .btn-warning:hover:not(:disabled) {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+        }
+
+        .tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+            padding: 5px;
+            margin-bottom: 25px;
+            gap: 5px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px;
+            text-align: center;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .tab:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: linear-gradient(135deg, #34495e, #2c3e50);
+            color: white;
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-weight: 500;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-online {
+            background: #27ae60;
+        }
+
+        .status-offline {
+            background: #e74c3c;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .tabs {
+                flex-direction: column;
+            }
+            
+            .controls {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Binance Flexible Loan Arbitrage Bot</h1>
+            <p>Interactive arbitrage & LTV management system</p>
+        </div>
+
+        <!-- Alerts Container -->
+        <div id="alerts"></div>
+
+        <!-- Status Card -->
+        <div class="card">
+            <h2>Bot Status & Controls</h2>
+            <div class="status-grid">
+                <div class="stat-box">
+                    <div class="stat-value" id="active-positions">0</div>
+                    <div class="stat-label">Active Loans</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="total-debt">$0.00</div>
+                    <div class="stat-label">Total Debt</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="total-collateral">$0.00</div>
+                    <div class="stat-label">Total Collateral</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="average-ltv">0.00%</div>
+                    <div class="stat-label">Average LTV</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <div class="form-group">
+                    <label>API Key</label>
+                    <input id="api-key" type="text" placeholder="Enter your Binance API key">
+                </div>
+                <div class="form-group">
+                    <label>API Secret</label>
+                    <input id="api-secret" type="password" placeholder="Enter your Binance API secret">
+                </div>
+                <div class="form-group">
+                    <label>Max LTV</label>
+                    <input id="max-ltv" type="number" value="0.75" step="0.01" min="0.1" max="0.9">
+                </div>
+                <button id="start-bot" class="btn btn-primary">
+                    <span class="status-indicator status-offline" id="status-indicator"></span>
+                    Start Bot
+                </button>
+                <button id="stop-bot" class="btn btn-danger" disabled>Stop Bot</button>
+                <button id="refresh" class="btn btn-success">Refresh All</button>
+            </div>
+        </div>
+
+        <!-- Main Content Card -->
+        <div class="card">
+            <div class="tabs">
+                <div class="tab active" data-tab="positions">Active Loans</div>
+                <div class="tab" data-tab="strategy">Strategy Engine</div>
+                <div class="tab" data-tab="available">Available Assets</div>
+                <div class="tab" data-tab="history">Trade History</div>
+            </div>
+
+            <!-- Active Loans Tab -->
+            <div id="positions" class="tab-content active">
+                <h3>Active Flexible Loan Positions</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Pair</th>
+                                <th>Debt Amount</th>
+                                <th>Collateral Amount</th>
+                                <th>Current LTV</th>
+                                <th>Hourly Rate</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="positions-table">
+                            <tr>
+                                <td colspan="6" class="no-data">No active positions found</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Strategy Engine Tab -->
+            <div id="strategy" class="tab-content">
+                <h3>Strategy Analysis</h3>
+                <div id="strategy-content">
+                    <p class="no-data">Start the bot to see strategy analysis</p>
+                </div>
+            </div>
+
+            <!-- Available Assets Tab -->
+            <div id="available" class="tab-content">
+                <h3>Available Loan Assets</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Asset</th>
+                                <th>Min Amount</th>
+                                <th>Max Amount</th>
+                                <th>Hourly Rate</th>
+                                <th>Annual Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="available-table">
+                            <tr>
+                                <td colspan="5" class="no-data">Loading available assets...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Trade History Tab -->
+            <div id="history" class="tab-content">
+                <h3>Execution History</h3>
+                <div id="history-content">
+                    <p class="no-data">No trade history available</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_BASE = 'http://localhost:8000';
+        let botRunning = false;
+        let refreshInterval = null;
+
+        // Utility functions
+        function $(id) {
+            return document.getElementById(id);
+        }
+
+        function formatNumber(num, decimals = 2) {
+            return new Intl.NumberFormat('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            }).format(num);
+        }
+
+        function formatPercent(num) {
+            return (num * 100).toFixed(2) + '%';
+        }
+
+        function formatCurrency(num) {
+            return '$' + formatNumber(num, 2);
+        }
+
+        // Alert system
+        function showAlert(message, type = 'success') {
+            const alertsContainer = $('alerts');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.textContent = message;
+            alertsContainer.appendChild(alert);
+
+            setTimeout(() => {
+                if (alert.parentNode) {
+                    alert.parentNode.removeChild(alert);
+                }
+            }, 5000);
+        }
+
+        // API calls
+        async function apiCall(endpoint, method = 'GET', body = null) {
+            try {
+                const options = {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                };
+
+                if (body) {
+                    options.body = JSON.stringify(body);
+                }
+
+                const response = await fetch(API_BASE + endpoint, options);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || data.error || 'API request failed');
+                }
+
+                return data;
+            } catch (error) {
+                console.error('API Error:', error);
+                throw error;
+            }
+        }
+
+        // Tab functionality
+        function initTabs() {
+            const tabs = document.querySelectorAll('.tab');
+            const contents = document.querySelectorAll('.tab-content');
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // Remove active class from all tabs and contents
+                    tabs.forEach(t => t.classList.remove('active'));
+                    contents.forEach(c => c.classList.remove('active'));
+
+                    // Add active class to clicked tab and corresponding content
+                    tab.classList.add('active');
+                    const targetContent = $(tab.dataset.tab);
+                    if (targetContent) {
+                        targetContent.classList.add('active');
+                    }
+                });
+            });
+        }
+
+        // Bot control functions
+        async function startBot() {
+            const apiKey = $('api-key').value.trim();
+            const apiSecret = $('api-secret').value.trim();
+            const maxLtv = parseFloat($('max-ltv').value);
+
+            if (!apiKey || !apiSecret) {
+                showAlert('Please enter both API key and secret', 'error');
+                return;
+            }
+
+            if (maxLtv < 0.1 || maxLtv > 0.9) {
+                showAlert('Max LTV must be between 0.1 and 0.9', 'error');
+                return;
+            }
+
+            const startBtn = $('start-bot');
+            startBtn.disabled = true;
+            startBtn.innerHTML = '<span class="spinner"></span>Starting...';
+
+            try {
+                await apiCall('/api/bot/start', 'POST', {
+                    api_key: apiKey,
+                    api_secret: apiSecret,
+                    max_ltv: maxLtv,
+                    min_ltv: 0.5,
+                    auto_rebalance: true
+                });
+
+                botRunning = true;
+                updateBotStatus();
+                showAlert('Bot started successfully!');
+                startAutoRefresh();
+                
+            } catch (error) {
+                showAlert('Failed to start bot: ' + error.message, 'error');
+                startBtn.disabled = false;
+                startBtn.innerHTML = '<span class="status-indicator status-offline"></span>Start Bot';
+            }
+        }
+
+        async function stopBot() {
+            const stopBtn = $('stop-bot');
+            stopBtn.disabled = true;
+            stopBtn.innerHTML = '<span class="spinner"></span>Stopping...';
+
+            try {
+                await apiCall('/api/bot/stop', 'POST');
+                botRunning = false;
+                updateBotStatus();
+                showAlert('Bot stopped successfully');
+                stopAutoRefresh();
+                
+            } catch (error) {
+                showAlert('Failed to stop bot: ' + error.message, 'error');
+            } finally {
+                stopBtn.disabled = false;
+                stopBtn.innerHTML = 'Stop Bot';
+            }
+        }
+
+        function updateBotStatus() {
+            const startBtn = $('start-bot');
+            const stopBtn = $('stop-bot');
+            const indicator = $('status-indicator');
+
+            if (!startBtn || !stopBtn) {
+                console.error('Bot control buttons not found');
+                return;
+            }
+
+            if (botRunning) {
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                startBtn.innerHTML = '<span class="status-indicator status-online"></span>Bot Running';
+                if (indicator) {
+                    indicator.className = 'status-indicator status-online';
+                }
+            } else {
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                startBtn.innerHTML = '<span class="status-indicator status-offline"></span>Start Bot';
+                if (indicator) {
+                    indicator.className = 'status-indicator status-offline';
+                }
+            }
+        }
+
+        // Data loading functions
+        async function loadBotStatus() {
+            try {
+                const status = await apiCall('/api/bot/status');
+                
+                const activePos = $('active-positions');
+                const totalDebt = $('total-debt');
+                const totalColl = $('total-collateral');
+                const avgLtv = $('average-ltv');
+                
+                if (activePos) activePos.textContent = status.active_positions;
+                if (totalDebt) totalDebt.textContent = formatCurrency(status.total_debt);
+                if (totalColl) totalColl.textContent = formatCurrency(status.total_collateral);
+                if (avgLtv) avgLtv.textContent = formatPercent(status.average_ltv);
+
+                if (status.status === 'running' && !botRunning) {
+                    botRunning = true;
+                    updateBotStatus();
+                }
+            } catch (error) {
+                console.error('Failed to load bot status:', error);
+                showAlert('Failed to load bot status: ' + error.message, 'error');
+            }
+        }
+
+        async function loadPositions() {
+            try {
+                const positions = await apiCall('/api/flexible-loans/positions');
+                const table = $('positions-table');
+
+                if (positions.length === 0) {
+                    table.innerHTML = '<tr><td colspan="6" class="no-data">No active positions found</td></tr>';
+                    return;
+                }
+
+                table.innerHTML = positions.map(pos => `
+                    <tr>
+                        <td>${pos.loan_coin}/${pos.collateral_coin}</td>
+                        <td>${formatNumber(pos.total_debt, 6)} ${pos.loan_coin}</td>
+                        <td>${formatNumber(pos.collateral_amount, 6)} ${pos.collateral_coin}</td>
+                        <td>${formatPercent(pos.current_ltv)}</td>
+                        <td>${formatPercent(pos.hourly_interest_rate)}</td>
+                        <td>${pos.status}</td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load positions:', error);
+                $('positions-table').innerHTML = '<tr><td colspan="6" class="no-data">Failed to load positions</td></tr>';
+            }
+        }
+
+        async function loadAvailableAssets() {
+            try {
+                const assets = await apiCall('/api/flexible-loans/available');
+                const table = $('available-table');
+
+                if (assets.length === 0) {
+                    table.innerHTML = '<tr><td colspan="5" class="no-data">No available assets found</td></tr>';
+                    return;
+                }
+
+                table.innerHTML = assets.map(asset => `
+                    <tr>
+                        <td>${asset.loan_coin}</td>
+                        <td>${formatNumber(asset.min_amount, 4)}</td>
+                        <td>${formatNumber(asset.max_amount, 4)}</td>
+                        <td>${formatPercent(asset.hourly_interest_rate)}</td>
+                        <td>${formatPercent(asset.annual_interest_rate)}</td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load available assets:', error);
+                $('available-table').innerHTML = '<tr><td colspan="5" class="no-data">Failed to load available assets</td></tr>';
+            }
+        }
+
+        async function loadStrategy() {
+            try {
+                const analysis = await apiCall('/api/strategy/analysis');
+                const content = $('strategy-content');
+                
+                let html = '<div style="display: grid; gap: 20px;">';
+                
+                // LTV Management
+                const ltv = analysis.ltv_management;
+                html += `
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 12px; border-left: 4px solid #3498db;">
+                        <h4 style="color: #2c3e50; margin-bottom: 15px;">🎯 LTV Management</h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px;">
+                            <div><strong>Target LTV:</strong> ${formatPercent(ltv.target_ltv)}</div>
+                            <div><strong>Bounds:</strong> ${formatPercent(ltv.lower_bound)} - ${formatPercent(ltv.upper_bound)}</div>
+                            <div><strong>Recommendations:</strong> ${ltv.rebalance_recommendations.length}</div>
+                        </div>
+                        
+                        ${ltv.rebalance_recommendations.length > 0 ? `
+                            <div style="margin-top: 15px;">
+                                <h5 style="color: #e67e22; margin-bottom: 10px;">⚖️ Rebalance Recommendations:</h5>
+                                ${ltv.rebalance_recommendations.map(rec => `
+                                    <div style="background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 3px solid #e67e22;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                                            <div>
+                                                <strong>${rec.loan_pair}</strong> - ${rec.action === "ADDITIONAL" ? "Add" : "Remove"} Collateral<br>
+                                                <small>Current LTV: ${formatPercent(rec.current_ltv)} | Amount: ${formatNumber(rec.amount, 4)} | Urgency: ${rec.urgency}</small>
+                                            </div>
+                                            <button class="btn btn-warning btn-small" onclick="executeRebalance('${rec.loan_id}', '${rec.action}', ${rec.amount})" style="padding: 8px 16px; font-size: 12px; white-space: nowrap;">
+                                                Execute Rebalance
+                                            </button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : '<p style="color: #27ae60; font-weight: 500;">✅ All positions are optimally balanced</p>'}
+                    </div>
+                `;
+                
+                // Arbitrage Opportunities
+                const arb = analysis.arbitrage_opportunities;
+                html += `
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 12px; border-left: 4px solid #f39c12;">
+                        <h4 style="color: #2c3e50; margin-bottom: 15px;">⚡ Arbitrage Opportunities</h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px;">
+                            <div><strong>Available:</strong> ${arb.opportunities.length}</div>
+                            <div><strong>Total Potential:</strong> ${formatCurrency(arb.potential_profit)}</div>
+                            <div><strong>Min Spread:</strong> 2.0%</div>
+                        </div>
+                        
+                        ${arb.opportunities.length > 0 ? `
+                            <div style="margin-top: 15px;">
+                                <h5 style="color: #f39c12; margin-bottom: 10px;">💰 Execute Arbitrage Opportunities:</h5>
+                                ${arb.opportunities.map((opp, index) => `
+                                    <div style="background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 3px solid #f39c12;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                                            <div style="flex: 1;">
+                                                <strong>Opportunity ${index + 1}:</strong> ${opp.from_pair} → ${opp.to_pair}<br>
+                                                <small>
+                                                    Spread: <span style="color: #27ae60; font-weight: bold;">${formatPercent(opp.spread)}</span> | 
+                                                    Amount: ${formatNumber(opp.transfer_amount, 6)} | 
+                                                    Expected Profit: <span style="color: #27ae60; font-weight: bold;">${formatCurrency(opp.expected_profit)}</span>
+                                                </small>
+                                            </div>
+                                            <button class="btn btn-warning btn-small" onclick="executeArbitrage('${opp.from_loan_id}', '${opp.to_loan_id}', ${opp.transfer_amount}, ${opp.expected_profit}, ${opp.spread})" style="padding: 8px 16px; font-size: 12px; white-space: nowrap;">
+                                                Execute Now
+                                            </button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                                
+                                <div style="background: #e8f4fd; padding: 15px; border-radius: 8px; margin-top: 10px; border: 1px solid #3498db;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                                        <div>
+                                            <strong style="color: #2980b9;">🚀 Execute All Opportunities</strong><br>
+                                            <small style="color: #34495e;">Execute all ${arb.opportunities.length} opportunities for total profit of ${formatCurrency(arb.potential_profit)}</small>
+                                        </div>
+                                        <button class="btn btn-success" onclick="executeAllArbitrage()" style="padding: 10px 20px; font-weight: bold;">
+                                            Execute All (${formatCurrency(arb.potential_profit)})
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        ` : '<p style="color: #7f8c8d;">📊 No profitable arbitrage opportunities found at this time</p>'}
+                    </div>
+                `;
+                
+                // Execution Status
+                html += `
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 12px; border-left: 4px solid #9b59b6;">
+                        <h4 style="color: #2c3e50; margin-bottom: 15px;">🛠️ Execution Status</h4>
+                        <div id="execution-status-content">
+                            <p style="color: #7f8c8d;">Loading execution status...</p>
+                        </div>
+                    </div>
+                `;
+                
+                html += '</div>';
+                content.innerHTML = html;
+                
+                // Load execution status into the embedded section
+                loadExecutionStatusInline();
+                
+            } catch (error) {
+                console.error('Failed to load strategy:', error);
+                $('strategy-content').innerHTML = '<p class="no-data" style="color: #e74c3c;">Failed to load strategy analysis: ' + error.message + '</p>';
+            }
+        }
+
+        async function loadTradeHistory() {
+            try {
+                const history = await apiCall('/api/strategy/trade-history');
+                const content = $('history-content');
+                
+                if (history.length === 0) {
+                    content.innerHTML = '<p class="no-data">No trade history available</p>';
+                    return;
+                }
+
+                content.innerHTML = history.slice(-10).reverse().map(trade => `
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                        <strong>${trade.operation_id || 'Trade'}</strong> - ${trade.status || 'Unknown'}
+                        <br>Amount: ${formatNumber(trade.transfer_amount || 0, 4)}
+                        <br>Time: ${trade.timestamp ? new Date(trade.timestamp).toLocaleString() : 'Unknown'}
+                    </div>
+                `).join('');
+                
+            } catch (error) {
+                console.error('Failed to load trade history:', error);
+                $('history-content').innerHTML = '<p class="no-data">Failed to load trade history</p>';
+            }
+        }
+
+        // Manual execution functions
+        async function executeArbitrage(fromLoanId, toLoanId, transferAmount, expectedProfit, spread) {
+            if (!confirm(`Execute arbitrage for expected profit of ${formatCurrency(expectedProfit)}?\n\nThis will transfer ${formatNumber(transferAmount, 6)} collateral between loans.`)) {
+                return;
+            }
+
+            try {
+                showAlert('Executing arbitrage...', 'warning');
+                
+                const result = await apiCall('/api/strategy/manual-arbitrage', 'POST', {
+                    from_loan_id: fromLoanId,
+                    to_loan_id: toLoanId,
+                    transfer_amount: transferAmount,
+                    expected_profit: expectedProfit,
+                    current_spread: spread,
+                    action_type: "MANUAL"
+                });
+
+                if (result.success) {
+                    showAlert(`✅ Arbitrage executed successfully! Operation ID: ${result.operation_id}`, 'success');
+                    // Refresh data after execution
+                    setTimeout(() => {
+                        refreshAll();
+                    }, 2000);
+                } else {
+                    showAlert('❌ Arbitrage execution failed', 'error');
+                }
+            } catch (error) {
+                showAlert('❌ Arbitrage execution error: ' + error.message, 'error');
+            }
+        }
+
+        async function executeRebalance(loanId, action, amount) {
+            if (!confirm(`Execute ${action === 'ADDITIONAL' ? 'add' : 'remove'} ${formatNumber(amount, 4)} collateral?\n\nThis will rebalance the LTV for this position.`)) {
+                return;
+            }
+
+            try {
+                showAlert('Executing rebalance...', 'warning');
+                
+                const result = await apiCall('/api/strategy/manual-rebalance', 'POST', {
+                    loan_id: loanId,
+                    action: action,
+                    amount: amount
+                });
+
+                if (result.success) {
+                    showAlert(`✅ Rebalance executed successfully! Operation ID: ${result.operation_id}`, 'success');
+                    // Refresh data after execution
+                    setTimeout(() => {
+                        refreshAll();
+                    }, 2000);
+                } else {
+                    showAlert('❌ Rebalance execution failed', 'error');
+                }
+            } catch (error) {
+                showAlert('❌ Rebalance execution error: ' + error.message, 'error');
+            }
+        }
+
+        async function executeAllArbitrage() {
+            try {
+                const analysis = await apiCall('/api/strategy/analysis');
+                const opportunities = analysis.arbitrage_opportunities.opportunities;
+                
+                if (opportunities.length === 0) {
+                    showAlert('No arbitrage opportunities available', 'warning');
+                    return;
+                }
+
+                const totalProfit = opportunities.reduce((sum, opp) => sum + opp.expected_profit, 0);
+                
+                if (!confirm(`Execute ALL ${opportunities.length} arbitrage opportunities?\n\nTotal Expected Profit: ${formatCurrency(totalProfit)}\n\nThis will execute multiple trades simultaneously.`)) {
+                    return;
+                }
+
+                showAlert(`Executing ${opportunities.length} arbitrage opportunities...`, 'warning');
+                
+                let successCount = 0;
+                let totalActualProfit = 0;
+
+                // Execute all opportunities
+                const promises = opportunities.map(async (opp, index) => {
+                    try {
+                        const result = await apiCall('/api/strategy/manual-arbitrage', 'POST', {
+                            from_loan_id: opp.from_loan_id,
+                            to_loan_id: opp.to_loan_id,
+                            transfer_amount: opp.transfer_amount,
+                            expected_profit: opp.expected_profit,
+                            current_spread: opp.spread,
+                            action_type: "BATCH"
+                        });
+
+                        if (result.success) {
+                            successCount++;
+                            totalActualProfit += opp.expected_profit;
+                            return { success: true, index, opp };
+                        } else {
+                            return { success: false, index, opp, error: 'Execution failed' };
+                        }
+                    } catch (error) {
+                        return { success: false, index, opp, error: error.message };
+                    }
+                });
+
+                const results = await Promise.all(promises);
+                
+                const failedCount = results.filter(r => !r.success).length;
+                
+                if (successCount === opportunities.length) {
+                    showAlert(`🎉 All ${successCount} arbitrage opportunities executed successfully! Total profit: ${formatCurrency(totalActualProfit)}`, 'success');
+                } else if (successCount > 0) {
+                    showAlert(`⚠️ ${successCount}/${opportunities.length} arbitrage opportunities executed. ${failedCount} failed. Profit: ${formatCurrency(totalActualProfit)}`, 'warning');
+                } else {
+                    showAlert(`❌ All arbitrage executions failed. No trades were completed.`, 'error');
+                }
+
+                // Refresh data after execution
+                setTimeout(() => {
+                    refreshAll();
+                }, 3000);
+
+            } catch (error) {
+                showAlert('❌ Batch arbitrage execution error: ' + error.message, 'error');
+            }
+        }
+
+        async function loadExecutionStatusInline() {
+            try {
+                const status = await apiCall('/api/strategy/execution-status');
+                const content = $('execution-status-content');
+                
+                if (!content) return;
+
+                let html = '';
+                
+                // Active executions
+                if (status.active_executions && status.active_executions.length > 0) {
+                    html += '<div style="margin-bottom: 15px;"><strong style="color: #f39c12;">🔄 Active Operations:</strong></div>';
+                    status.active_executions.forEach(exec => {
+                        html += `
+                            <div style="background: #fff3cd; padding: 10px; border-radius: 6px; margin-bottom: 8px; border-left: 3px solid #f39c12;">
+                                <strong>${exec.operation_type}</strong> ${exec.operation_id}: ${exec.status}<br>
+                                <small>Started: ${new Date(exec.start_time).toLocaleString()}</small>
+                            </div>
+                        `;
+                    });
+                } else {
+                    html += '<div style="color: #27ae60; margin-bottom: 15px;">✅ No active operations</div>';
+                }
+                
+                // Recent executions
+                if (status.recent_executions && status.recent_executions.length > 0) {
+                    html += '<div style="margin-bottom: 10px;"><strong style="color: #3498db;">📋 Recent Operations:</strong></div>';
+                    status.recent_executions.slice(0, 5).forEach(exec => {
+                        const statusColor = exec.status === 'COMPLETED' ? '#27ae60' : exec.status === 'FAILED' ? '#e74c3c' : '#f39c12';
+                        html += `
+                            <div style="background: white; padding: 10px; border-radius: 6px; margin-bottom: 8px; border-left: 3px solid ${statusColor};">
+                                <strong>${exec.operation_type}</strong> ${exec.operation_id}: ${exec.status}<br>
+                                <small>
+                                    Started: ${new Date(exec.start_time).toLocaleString()}
+                                    ${exec.end_time ? ` | Ended: ${new Date(exec.end_time).toLocaleString()}` : ''}
+                                </small>
+                            </div>
+                        `;
+                    });
+                } else {
+                    html += '<div style="color: #7f8c8d;">📝 No recent operations</div>';
+                }
+                
+                content.innerHTML = html;
+                
+            } catch (error) {
+                console.error('Failed to load execution status:', error);
+                const content = $('execution-status-content');
+                if (content) {
+                    content.innerHTML = '<p style="color: #e74c3c;">Failed to load execution status</p>';
+                }
+            }
+        }
+        function startAutoRefresh() {
+            if (refreshInterval) clearInterval(refreshInterval);
+            refreshInterval = setInterval(refreshAll, 30000); // Refresh every 30 seconds
+        }
+
+        function stopAutoRefresh() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+                refreshInterval = null;
+            }
+        }
+
+        async function refreshAll() {
+            await Promise.all([
+                loadBotStatus(),
+                loadPositions(),
+                loadAvailableAssets(),
+                loadStrategy(),
+                loadTradeHistory()
+            ]);
+        }
+
+        // Event listeners
+        function initEventListeners() {
+            const startBtn = $('start-bot');
+            const stopBtn = $('stop-bot');
+            const refreshBtn = $('refresh');
+            
+            if (startBtn) {
+                startBtn.addEventListener('click', startBot);
+            } else {
+                console.error('Start button not found');
+            }
+            
+            if (stopBtn) {
+                stopBtn.addEventListener('click', stopBot);
+            } else {
+                console.error('Stop button not found');
+            }
+            
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', refreshAll);
+            } else {
+                console.error('Refresh button not found');
+            }
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey) {
+                    switch(e.key) {
+                        case 'r':
+                            e.preventDefault();
+                            refreshAll();
+                            break;
+                        case 's':
+                            e.preventDefault();
+                            if (botRunning) {
+                                stopBot();
+                            } else {
+                                startBot();
+                            }
+                            break;
+                    }
+                }
+            });
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Dashboard loading...');
+            
+            // Check if all required elements exist
+            const requiredElements = [
+                'start-bot', 'stop-bot', 'refresh', 'api-key', 'api-secret', 'max-ltv',
+                'active-positions', 'total-debt', 'total-collateral', 'average-ltv',
+                'alerts', 'positions-table', 'available-table', 'strategy-content', 'history-content'
+            ];
+            
+            const missingElements = requiredElements.filter(id => !$(id));
+            if (missingElements.length > 0) {
+                console.error('Missing elements:', missingElements);
+                alert('Dashboard initialization error: Missing elements - ' + missingElements.join(', '));
+                return;
+            }
+            
+            console.log('All elements found, initializing...');
+            
+            try {
+                initTabs();
+                initEventListeners();
+                
+                // Initial load
+                refreshAll().then(() => {
+                    console.log('Initial data load complete');
+                }).catch(error => {
+                    console.error('Initial data load failed:', error);
+                });
+                
+                // Health check
+                apiCall('/health').then(() => {
+                    showAlert('Connected to backend successfully');
+                }).catch(() => {
+                    showAlert('Cannot connect to backend. Make sure server is running on port 8000.', 'error');
+                });
+                
+            } catch (error) {
+                console.error('Dashboard initialization error:', error);
+                showAlert('Dashboard initialization failed: ' + error.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>
