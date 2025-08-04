@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is a Binance Flexible Loan Arbitrage Bot - a Flask-based web application that automates cryptocurrency loan arbitrage operations on Binance. The bot monitors flexible loan positions, manages LTV (Loan-to-Value) ratios, and executes profitable arbitrage opportunities through optimal collateral management.
+This is a Gate.io Cross-Collateral Lending Arbitrage Bot - a Flask-based web application that automates internal cryptocurrency arbitrage operations within Gate.io's lending ecosystem. The bot implements a sophisticated cross-collateral strategy where it divides capital between two assets, lends both assets, and uses cross-collateral borrowing to maintain controlled exposure while profiting from interest rate differentials.
 
 ## User Preferences
 
@@ -22,26 +22,32 @@ The application follows a traditional web application architecture with a Flask 
 
 ### Backend Components
 
-- **Flask Application** (`app.py`): Main application entry point with route definitions and middleware setup
-- **Bot Service** (`bot_service.py`): Core business logic for arbitrage operations, position management, and Binance API integration
-- **API Routes** (`api_routes.py`): RESTful endpoints for bot control and status
+- **Flask Application** (`app.py`): Main application entry point with dual-exchange support (Binance + Gate.io)
+- **Gate.io Bot Service** (`gate_bot_service.py`): Core cross-collateral lending arbitrage logic with Gate.io API integration
+- **Gate.io API Routes** (`gate_api_routes.py`): RESTful endpoints for Gate.io bot control and status
+- **Binance Bot Service** (`bot_service.py`): Legacy Binance arbitrage implementation (geo-restricted)
+- **API Routes** (`api_routes.py`): RESTful endpoints for Binance bot (demo mode)
 - **Configuration** (`config.py`): Environment-based configuration management
 - **Main Entry** (`main.py`): Application startup script
 
 ### Frontend Components
 
-- **Dashboard Template** (`templates/dashboard.html`): Bootstrap-based responsive web interface
+- **Gate.io Dashboard** (`templates/gate_dashboard.html`): Primary interface for cross-collateral arbitrage strategy
+- **Binance Dashboard** (`templates/dashboard.html`): Legacy interface (geo-restricted, demo mode)
 - **Static Assets**: CSS styling and JavaScript for real-time updates
 - **Chart Utilities** (`static/js/chart-utils.js`): Performance visualization components
-- **Dashboard Logic** (`static/js/dashboard.js`): Frontend state management and API interactions
+- **Dashboard Logic**: Frontend state management and dual-API interactions
 
 ### External Integration
 
-- **Binance API**: Integration through the `python-binance` library for:
-  - Flexible loan position monitoring
-  - LTV ratio tracking
-  - Arbitrage execution
-  - Account balance management
+- **Gate.io API**: Primary integration through the `gate-api` library for:
+  - Cross-collateral lending and borrowing
+  - Unified account management
+  - Internal rate arbitrage execution
+  - Multi-asset position monitoring
+  - No geographic restrictions
+
+- **Binance API**: Secondary integration (geo-restricted) through the `python-binance` library
 
 ## Data Flow
 

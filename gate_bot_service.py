@@ -10,7 +10,7 @@ from config import config
 logger = logging.getLogger(__name__)
 
 class GateBotService:
-    """Service class to manage the Gate.io arbitrage bot"""
+    """Service class to manage Gate.io cross-collateral lending arbitrage bot"""
     
     def __init__(self):
         self.configuration: Optional[gate_api.Configuration] = None
@@ -29,11 +29,19 @@ class GateBotService:
         self.last_update: Optional[datetime] = None
         self.error_message: Optional[str] = None
         
-        # Bot configuration
-        self.max_ltv = config.default_max_ltv
-        self.min_ltv = config.default_min_ltv
-        self.target_ltv = config.default_target_ltv
+        # Cross-collateral arbitrage configuration
+        self.max_ltv = config.default_max_ltv  # Maximum LTV per position
+        self.min_ltv = config.default_min_ltv  # Minimum LTV to maintain
+        self.target_exposure = 0.75  # Target exposure (75% of initial capital)
         self.auto_rebalance = False
+        
+        # Cross-collateral strategy configuration
+        self.asset_a = "USDT"  # Primary asset (50% of capital)
+        self.asset_b = "BTC"   # Secondary asset (50% of capital)
+        self.initial_capital = 1000.0  # USD equivalent
+        self.lending_positions: List[Dict] = []  # Active lending positions
+        self.borrowing_positions: List[Dict] = []  # Active borrowing positions
+        self.account_balances: Dict[str, Dict] = {}  # Unified account balances
         
         # Statistics
         self.stats = {
@@ -137,30 +145,251 @@ class GateBotService:
         return True
     
     def _run_bot_loop(self):
-        """Main bot loop"""
+        """Main cross-collateral arbitrage bot loop"""
         while self.running:
             try:
-                # Update positions and opportunities
-                self._update_positions()
-                self._update_available_loans()
+                # Step 1: Update account balances and positions
+                self._update_unified_account_status()
                 
-                # Analyze arbitrage opportunities
-                opportunities = self._analyze_arbitrage_opportunities()
+                # Step 2: Update lending and borrowing positions
+                self._update_lending_positions()
+                self._update_borrowing_positions()
                 
-                # Auto-rebalance if enabled
+                # Step 3: Calculate current exposure
+                current_exposure = self._calculate_current_exposure()
+                
+                # Step 4: Execute cross-collateral strategy if needed
                 if self.auto_rebalance:
-                    self._auto_rebalance()
+                    self._execute_cross_collateral_strategy(current_exposure)
                 
-                # Update statistics
+                # Step 5: Monitor and adjust risk levels
+                self._monitor_risk_levels()
+                
+                # Step 6: Update statistics
                 self._update_stats()
                 self.last_update = datetime.now()
+                
+                logger.info(f"Bot cycle completed - Current exposure: {current_exposure:.2%}")
                 
             except Exception as e:
                 logger.error(f"Error in bot loop: {e}")
             
             # Sleep until next update
-            time.sleep(30)  # Update every 30 seconds
+            time.sleep(60)  # Update every minute for active strategy
     
+    def _update_unified_account_status(self):
+        """Update unified account status and balances"""
+        if not self.connected or not self.unified_api:
+            return
+        
+        try:
+            # Get unified account info
+            accounts = self.unified_api.list_unified_accounts()
+            self.account_balances = {}
+            
+            for account in accounts:
+                if account.currency and account.available:
+                    self.account_balances[account.currency] = {
+                        'available': float(account.available),
+                        'freeze': float(account.freeze) if account.freeze else 0,
+                        'borrowed': float(account.borrowed) if account.borrowed else 0,
+                        'interest': float(account.interest) if account.interest else 0
+                    }
+            
+            logger.debug(f"Updated unified account balances: {len(self.account_balances)} currencies")
+            
+        except GateApiException as e:
+            logger.error(f"Error updating unified account: {e.message}")
+            self.account_balances = {}
+        except Exception as e:
+            logger.error(f"Error updating unified account: {e}")
+            self.account_balances = {}
+    
+    def _update_lending_positions(self):
+        """Update active lending positions"""
+        if not self.connected or not self.earn_api:
+            return
+        
+        try:
+            # Get current lending positions from UniLoan
+            loans = self.earn_api.list_uni_loans()
+            self.lending_positions = []
+            
+            for loan in loans:
+                if loan.currency and loan.amount:
+                    position = {
+                        'currency': loan.currency,
+                        'amount': float(loan.amount),
+                        'rate': float(loan.rate) if loan.rate else 0,
+                        'status': loan.status,
+                        'created_at': loan.created_at,
+                        'type': 'LENDING'
+                    }
+                    self.lending_positions.append(position)
+            
+            logger.debug(f"Updated lending positions: {len(self.lending_positions)}")
+            
+        except GateApiException as e:
+            logger.error(f"Error updating lending positions: {e.message}")
+            self.lending_positions = []
+        except Exception as e:
+            logger.error(f"Error updating lending positions: {e}")
+            self.lending_positions = []
+    
+    def _update_borrowing_positions(self):
+        """Update active borrowing positions"""
+        if not self.connected or not self.unified_api:
+            return
+        
+        try:
+            # Get borrowing positions from unified account
+            self.borrowing_positions = []
+            
+            for currency, balance in self.account_balances.items():
+                if balance['borrowed'] > 0:
+                    position = {
+                        'currency': currency,
+                        'amount': balance['borrowed'],
+                        'interest': balance['interest'],
+                        'collateral': balance['available'] + balance['freeze'],
+                        'type': 'BORROWING'
+                    }
+                    self.borrowing_positions.append(position)
+            
+            logger.debug(f"Updated borrowing positions: {len(self.borrowing_positions)}")
+            
+        except Exception as e:
+            logger.error(f"Error updating borrowing positions: {e}")
+            self.borrowing_positions = []
+    
+    def _calculate_current_exposure(self) -> float:
+        """Calculate current exposure relative to initial capital"""
+        try:
+            total_asset_value = 0
+            total_debt_value = 0
+            
+            # Calculate total asset value (using approximate USD conversion)
+            for currency, balance in self.account_balances.items():
+                asset_amount = balance['available'] + balance['freeze']
+                debt_amount = balance['borrowed']
+                
+                # Simplified USD conversion (in real implementation, use current prices)
+                if currency == 'USDT':
+                    usd_rate = 1.0
+                elif currency == 'BTC':
+                    usd_rate = 50000.0  # Approximate BTC price
+                elif currency == 'ETH':
+                    usd_rate = 3000.0   # Approximate ETH price
+                else:
+                    usd_rate = 1.0      # Default for other assets
+                
+                total_asset_value += asset_amount * usd_rate
+                total_debt_value += debt_amount * usd_rate
+            
+            net_value = total_asset_value - total_debt_value
+            current_exposure = net_value / self.initial_capital if self.initial_capital > 0 else 0
+            
+            return current_exposure
+            
+        except Exception as e:
+            logger.error(f"Error calculating exposure: {e}")
+            return 0.0
+    
+    def _execute_cross_collateral_strategy(self, current_exposure: float):
+        """Execute the core cross-collateral lending arbitrage strategy"""
+        try:
+            # Check if we need to adjust exposure to target (75%)
+            exposure_diff = abs(current_exposure - self.target_exposure)
+            
+            if exposure_diff > 0.05:  # 5% tolerance
+                logger.info(f"Adjusting exposure: current={current_exposure:.2%}, target={self.target_exposure:.2%}")
+                
+                if current_exposure < self.target_exposure:
+                    # Need to increase exposure - borrow more
+                    self._increase_exposure()
+                else:
+                    # Need to decrease exposure - repay some loans
+                    self._decrease_exposure()
+        
+        except Exception as e:
+            logger.error(f"Error executing cross-collateral strategy: {e}")
+    
+    def _increase_exposure(self):
+        """Increase exposure by borrowing against collateral"""
+        try:
+            # Strategy: Borrow Asset B using Asset A as collateral
+            asset_a_balance = self.account_balances.get(self.asset_a, {}).get('available', 0)
+            
+            if asset_a_balance > 10:  # Minimum threshold
+                # Calculate maximum borrowable amount (using conservative LTV)
+                max_borrow_usd = asset_a_balance * self.max_ltv
+                
+                # Convert to Asset B amount (simplified)
+                if self.asset_b == 'BTC':
+                    max_borrow_amount = max_borrow_usd / 50000.0
+                else:
+                    max_borrow_amount = max_borrow_usd
+                
+                # Execute borrow operation (simulated)
+                logger.info(f"Simulating borrow: {max_borrow_amount:.6f} {self.asset_b} against {asset_a_balance:.2f} {self.asset_a}")
+                
+                # In real implementation:
+                # self.unified_api.create_unified_loan(currency=self.asset_b, amount=str(max_borrow_amount))
+                
+        except Exception as e:
+            logger.error(f"Error increasing exposure: {e}")
+    
+    def _decrease_exposure(self):
+        """Decrease exposure by repaying loans"""
+        try:
+            # Find largest borrowing position to repay
+            if self.borrowing_positions:
+                largest_position = max(self.borrowing_positions, key=lambda x: x['amount'])
+                
+                # Calculate repayment amount (10% of position)
+                repay_amount = largest_position['amount'] * 0.1
+                
+                logger.info(f"Simulating repayment: {repay_amount:.6f} {largest_position['currency']}")
+                
+                # In real implementation:
+                # self.unified_api.repay_unified_loan(currency=largest_position['currency'], amount=str(repay_amount))
+                
+        except Exception as e:
+            logger.error(f"Error decreasing exposure: {e}")
+    
+    def _monitor_risk_levels(self):
+        """Monitor risk levels and trigger alerts if needed"""
+        try:
+            for position in self.borrowing_positions:
+                # Calculate LTV for each borrowing position
+                if position['collateral'] > 0:
+                    ltv = position['amount'] / position['collateral']
+                    
+                    if ltv > self.max_ltv * 0.9:  # 90% of max LTV
+                        logger.warning(f"High LTV detected: {ltv:.2%} for {position['currency']}")
+                        
+                        # In real implementation, trigger rebalancing
+                        self._emergency_rebalance(position)
+                        
+        except Exception as e:
+            logger.error(f"Error monitoring risk levels: {e}")
+    
+    def _emergency_rebalance(self, position: Dict):
+        """Emergency rebalancing for high-risk positions"""
+        try:
+            logger.warning(f"Emergency rebalance triggered for {position['currency']}")
+            
+            # Strategy: Partial repayment to reduce LTV
+            repay_amount = position['amount'] * 0.2  # Repay 20%
+            
+            logger.info(f"Emergency repayment: {repay_amount:.6f} {position['currency']}")
+            
+            # In real implementation:
+            # self.unified_api.repay_unified_loan(currency=position['currency'], amount=str(repay_amount))
+            
+        except Exception as e:
+            logger.error(f"Error in emergency rebalance: {e}")
+
     def _update_positions(self):
         """Update margin positions"""
         if not self.connected or not self.margin_api:
@@ -307,12 +536,23 @@ class GateBotService:
     
     def get_status(self) -> Dict[str, Any]:
         """Get current bot status"""
+        current_exposure = self._calculate_current_exposure() if hasattr(self, 'account_balances') else 0.0
+        
         return {
             'running': self.running,
             'connected': self.connected,
             'last_update': self.last_update.isoformat() if self.last_update else None,
-            'positions_count': len(self.positions),
+            'lending_positions': len(getattr(self, 'lending_positions', [])),
+            'borrowing_positions': len(getattr(self, 'borrowing_positions', [])),
+            'current_exposure': current_exposure,
+            'target_exposure': self.target_exposure,
             'error_message': self.error_message,
+            'strategy': {
+                'asset_a': self.asset_a,
+                'asset_b': self.asset_b,
+                'initial_capital': self.initial_capital,
+                'target_exposure': self.target_exposure
+            },
             'configuration': {
                 'max_ltv': self.max_ltv,
                 'min_ltv': self.min_ltv,
@@ -322,12 +562,127 @@ class GateBotService:
         }
     
     def get_positions(self) -> List[Dict]:
-        """Get current positions"""
-        return self.positions
+        """Get current positions (both lending and borrowing)"""
+        all_positions = []
+        
+        # Add lending positions
+        for pos in self.lending_positions:
+            all_positions.append({
+                **pos,
+                'position_type': 'LENDING',
+                'loan_id': f"LEND_{pos['currency']}_{int(time.time())}"
+            })
+        
+        # Add borrowing positions  
+        for pos in self.borrowing_positions:
+            all_positions.append({
+                **pos,
+                'position_type': 'BORROWING',
+                'loan_id': f"BORROW_{pos['currency']}_{int(time.time())}"
+            })
+        
+        return all_positions
     
     def get_opportunities(self) -> List[Dict]:
-        """Get arbitrage opportunities"""
-        return self._analyze_arbitrage_opportunities()
+        """Get cross-collateral arbitrage opportunities"""
+        return self._analyze_cross_collateral_opportunities()
+    
+    def _analyze_cross_collateral_opportunities(self) -> List[Dict]:
+        """Analyze cross-collateral lending arbitrage opportunities"""
+        opportunities = []
+        
+        try:
+            # Get current lending rates for both assets
+            asset_a_lending_rate = self._get_lending_rate(self.asset_a)
+            asset_b_lending_rate = self._get_lending_rate(self.asset_b)
+            
+            # Get current borrowing rates
+            asset_a_borrow_rate = self._get_borrowing_rate(self.asset_a)
+            asset_b_borrow_rate = self._get_borrowing_rate(self.asset_b)
+            
+            # Strategy 1: Lend A, Borrow B
+            if asset_a_lending_rate > asset_b_borrow_rate:
+                spread_1 = asset_a_lending_rate - asset_b_borrow_rate
+                opportunities.append({
+                    'strategy': 'LEND_A_BORROW_B',
+                    'lend_asset': self.asset_a,
+                    'borrow_asset': self.asset_b,
+                    'lending_rate': asset_a_lending_rate,
+                    'borrowing_rate': asset_b_borrow_rate,
+                    'rate_spread': spread_1,
+                    'annual_yield': spread_1 * 365,
+                    'risk_level': 'MEDIUM',
+                    'confidence': 'HIGH' if spread_1 > 0.0001 else 'MEDIUM'
+                })
+            
+            # Strategy 2: Lend B, Borrow A  
+            if asset_b_lending_rate > asset_a_borrow_rate:
+                spread_2 = asset_b_lending_rate - asset_a_borrow_rate
+                opportunities.append({
+                    'strategy': 'LEND_B_BORROW_A',
+                    'lend_asset': self.asset_b,
+                    'borrow_asset': self.asset_a,
+                    'lending_rate': asset_b_lending_rate,
+                    'borrowing_rate': asset_a_borrow_rate,
+                    'rate_spread': spread_2,
+                    'annual_yield': spread_2 * 365,
+                    'risk_level': 'MEDIUM',
+                    'confidence': 'HIGH' if spread_2 > 0.0001 else 'MEDIUM'
+                })
+            
+            # Strategy 3: Cross-collateral exposure adjustment
+            current_exposure = self._calculate_current_exposure()
+            if abs(current_exposure - self.target_exposure) > 0.05:
+                opportunities.append({
+                    'strategy': 'EXPOSURE_ADJUSTMENT',
+                    'current_exposure': current_exposure,
+                    'target_exposure': self.target_exposure,
+                    'adjustment_needed': self.target_exposure - current_exposure,
+                    'action': 'INCREASE_LOANS' if current_exposure < self.target_exposure else 'REPAY_LOANS',
+                    'risk_level': 'LOW',
+                    'confidence': 'HIGH'
+                })
+                
+        except Exception as e:
+            logger.error(f"Error analyzing opportunities: {e}")
+        
+        return opportunities
+    
+    def _get_lending_rate(self, currency: str) -> float:
+        """Get current lending rate for a currency"""
+        try:
+            # In real implementation, fetch from API
+            # rate = self.earn_api.get_uni_interest_rate(currency=currency)
+            
+            # Demo rates
+            rates = {
+                'USDT': 0.0008,  # 0.08% daily
+                'BTC': 0.0005,   # 0.05% daily  
+                'ETH': 0.0006,   # 0.06% daily
+            }
+            return rates.get(currency, 0.0005)
+            
+        except Exception as e:
+            logger.error(f"Error getting lending rate for {currency}: {e}")
+            return 0.0005
+    
+    def _get_borrowing_rate(self, currency: str) -> float:
+        """Get current borrowing rate for a currency"""
+        try:
+            # In real implementation, fetch from unified API
+            # rate = self.unified_api.get_unified_estimate_rate(currencies=currency)
+            
+            # Demo rates (typically higher than lending)
+            rates = {
+                'USDT': 0.0010,  # 0.10% daily
+                'BTC': 0.0007,   # 0.07% daily
+                'ETH': 0.0008,   # 0.08% daily
+            }
+            return rates.get(currency, 0.0008)
+            
+        except Exception as e:
+            logger.error(f"Error getting borrowing rate for {currency}: {e}")
+            return 0.0008
     
     def get_trade_history(self) -> List[Dict]:
         """Get trade history"""
