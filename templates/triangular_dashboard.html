@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Triangular Arbitrage Bot</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .bg-gradient-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card-hover:hover { transform: translateY(-2px); transition: all 0.3s; }
+        .profit-positive { color: #28a745; }
+        .profit-negative { color: #dc3545; }
+        .status-running { color: #28a745; }
+        .status-stopped { color: #dc3545; }
+        .triangle-card { border-left: 4px solid #007bff; }
+        .high-profit { border-left-color: #28a745 !important; }
+        .medium-profit { border-left-color: #ffc107 !important; }
+        .low-profit { border-left-color: #dc3545 !important; }
+        .loading-spinner { display: none; }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .triangle-path { font-family: monospace; background: #f8f9fa; padding: 8px; border-radius: 4px; }
+        .price-comparison { background: #e9ecef; padding: 6px; border-radius: 4px; font-size: 0.9em; }
+    </style>
+</head>
+<body class="bg-light">
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg bg-gradient-primary text-white shadow">
+        <div class="container">
+            <a class="navbar-brand text-white fw-bold" href="#">
+                <i class="fas fa-project-diagram me-2"></i>Triangular Arbitrage Bot
+            </a>
+            <div class="d-flex align-items-center">
+                <span class="badge bg-light text-dark me-3" id="statusBadge">
+                    <i class="fas fa-circle me-1"></i>Stopped
+                </span>
+                <span class="text-white-50 small" id="lastUpdate">Never</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid py-4">
+        <!-- Control Panel -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card card-hover shadow-sm">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-cog me-2"></i>Triangular Arbitrage Control Panel
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>API Configuration</h6>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <input type="text" class="form-control" id="gateKey" placeholder="Gate.io API Key (Optional)">
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="password" class="form-control" id="gateSecret" placeholder="Gate.io API Secret (Optional)">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Bot Settings</h6>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-3">
+                                        <label class="form-label small">Min Profit %</label>
+                                        <input type="number" class="form-control" id="minProfit" value="0.1" step="0.05" min="0">
+                                    </div>
+                                    <div class="col-3">
+                                        <label class="form-label small">Update Interval (s)</label>
+                                        <input type="number" class="form-control" id="updateInterval" value="15" min="10">
+                                    </div>
+                                    <div class="col-3">
+                                        <label class="form-label small">Max Opportunities</label>
+                                        <input type="number" class="form-control" id="maxOpportunities" value="10" min="5" max="50">
+                                    </div>
+                                    <div class="col-3">
+                                        <label class="form-label small">Trading Amount ($)</label>
+                                        <input type="number" class="form-control" id="tradingAmount" value="1000" min="100" step="100">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-success" id="startBtn">
+                                <i class="fas fa-play me-1"></i>Start Bot
+                            </button>
+                            <button class="btn btn-danger" id="stopBtn" disabled>
+                                <i class="fas fa-stop me-1"></i>Stop Bot
+                            </button>
+                            <button class="btn btn-info" id="scanBtn" disabled>
+                                <i class="fas fa-search me-1"></i>Manual Scan
+                            </button>
+                            <button class="btn btn-outline-secondary" id="refreshBtn">
+                                <i class="fas fa-sync me-1"></i>Refresh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="row mb-4">
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card card-hover shadow-sm h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-project-diagram fa-2x text-primary mb-2"></i>
+                        <h3 class="card-title" id="trianglesCount">0</h3>
+                        <p class="card-text text-muted">Triangles Monitored</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card card-hover shadow-sm h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-chart-line fa-2x text-success mb-2"></i>
+                        <h3 class="card-title" id="opportunitiesCount">0</h3>
+                        <p class="card-text text-muted">Opportunities Found</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card card-hover shadow-sm h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-percentage fa-2x text-warning mb-2"></i>
+                        <h3 class="card-title" id="bestProfit">0.00%</h3>
+                        <p class="card-text text-muted">Best Profit</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card card-hover shadow-sm h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-dollar-sign fa-2x text-info mb-2"></i>
+                        <h3 class="card-title" id="totalProfit">$0.00</h3>
+                        <p class="card-text text-muted">Total Potential</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Triangular Opportunities -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-chart-bar me-2"></i>Triangular Arbitrage Opportunities
+                        </h5>
+                        <div>
+                            <span class="loading-spinner me-2" id="loadingSpinner">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                            </span>
+                            <small class="text-muted" id="lastScan">Last scan: Never</small>
+                        </div>
+                    </div>
+                    <div class="card-body p-0">
+                        <div id="opportunitiesList" class="p-3">
+                            <div class="text-center text-muted py-5">
+                                <i class="fas fa-project-diagram fa-3x mb-3"></i>
+                                <p>No triangular arbitrage opportunities found. Start the bot to begin scanning.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        class TriangularDashboard {
+            constructor() {
+                this.isRunning = false;
+                this.autoRefreshInterval = null;
+                this.initializeEventListeners();
+                this.refreshData();
+            }
+
+            initializeEventListeners() {
+                document.getElementById('startBtn').addEventListener('click', () => this.startBot());
+                document.getElementById('stopBtn').addEventListener('click', () => this.stopBot());
+                document.getElementById('scanBtn').addEventListener('click', () => this.manualScan());
+                document.getElementById('refreshBtn').addEventListener('click', () => this.refreshData());
+            }
+
+            async startBot() {
+                try {
+                    const payload = {
+                        gate_api_key: document.getElementById('gateKey').value || null,
+                        gate_api_secret: document.getElementById('gateSecret').value || null,
+                        min_profit_percent: parseFloat(document.getElementById('minProfit').value),
+                        update_interval: parseInt(document.getElementById('updateInterval').value),
+                        max_opportunities: parseInt(document.getElementById('maxOpportunities').value),
+                        trading_amount: parseFloat(document.getElementById('tradingAmount').value)
+                    };
+
+                    const response = await fetch('/api/triangular/start', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        this.isRunning = true;
+                        this.updateUI();
+                        this.startAutoRefresh();
+                        this.showNotification('Triangular arbitrage bot started successfully!', 'success');
+                    } else {
+                        this.showNotification('Failed to start bot: ' + data.error, 'danger');
+                    }
+                } catch (error) {
+                    this.showNotification('Error starting bot: ' + error.message, 'danger');
+                }
+            }
+
+            async stopBot() {
+                try {
+                    const response = await fetch('/api/triangular/stop', { method: 'POST' });
+                    const data = await response.json();
+
+                    if (data.success) {
+                        this.isRunning = false;
+                        this.updateUI();
+                        this.stopAutoRefresh();
+                        this.showNotification('Triangular bot stopped successfully!', 'warning');
+                    } else {
+                        this.showNotification('Failed to stop bot: ' + data.error, 'danger');
+                    }
+                } catch (error) {
+                    this.showNotification('Error stopping bot: ' + error.message, 'danger');
+                }
+            }
+
+            async manualScan() {
+                this.showLoading(true);
+                try {
+                    const response = await fetch('/api/triangular/manual-scan', { method: 'POST' });
+                    const data = await response.json();
+
+                    if (data.success) {
+                        this.updateOpportunities(data.opportunities);
+                        this.showNotification(`Scan completed. Found ${data.count} opportunities.`, 'info');
+                    } else {
+                        this.showNotification('Scan failed: ' + data.error, 'danger');
+                    }
+                } catch (error) {
+                    this.showNotification('Scan error: ' + error.message, 'danger');
+                } finally {
+                    this.showLoading(false);
+                }
+            }
+
+            async refreshData() {
+                try {
+                    const [statusResponse, opportunitiesResponse] = await Promise.all([
+                        fetch('/api/triangular/status'),
+                        fetch('/api/triangular/opportunities')
+                    ]);
+
+                    const statusData = await statusResponse.json();
+                    const opportunitiesData = await opportunitiesResponse.json();
+
+                    if (statusData.success) {
+                        this.updateStatus(statusData.status);
+                    }
+
+                    if (opportunitiesData.success) {
+                        this.updateOpportunities(opportunitiesData.opportunities);
+                    }
+                } catch (error) {
+                    console.error('Error refreshing data:', error);
+                }
+            }
+
+            updateStatus(status) {
+                this.isRunning = status.running;
+                document.getElementById('trianglesCount').textContent = status.triangles_monitored || 0;
+                document.getElementById('opportunitiesCount').textContent = status.opportunities_found || 0;
+                
+                const statusBadge = document.getElementById('statusBadge');
+                statusBadge.innerHTML = `<i class="fas fa-circle me-1"></i>${status.running ? 'Running' : 'Stopped'}`;
+                statusBadge.className = `badge ${status.running ? 'bg-success' : 'bg-secondary'}`;
+
+                this.updateUI();
+            }
+
+            updateOpportunities(opportunities) {
+                const container = document.getElementById('opportunitiesList');
+                
+                if (!opportunities || opportunities.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-project-diagram fa-3x mb-3"></i>
+                            <p>No triangular arbitrage opportunities found.</p>
+                        </div>
+                    `;
+                    document.getElementById('bestProfit').textContent = '0.00%';
+                    document.getElementById('totalProfit').textContent = '$0.00';
+                    return;
+                }
+
+                // Calculate statistics
+                const bestProfit = Math.max(...opportunities.map(o => Math.abs(o.profit_percent)));
+                const totalProfit = opportunities.reduce((sum, o) => sum + Math.abs(o.profit_amount), 0);
+
+                document.getElementById('bestProfit').textContent = `${bestProfit.toFixed(3)}%`;
+                document.getElementById('totalProfit').textContent = `$${totalProfit.toFixed(2)}`;
+
+                // Generate opportunities HTML
+                const html = opportunities.map(opp => {
+                    const profitClass = Math.abs(opp.profit_percent) >= 0.5 ? 'high-profit' : 
+                                       Math.abs(opp.profit_percent) >= 0.2 ? 'medium-profit' : 'low-profit';
+                    
+                    const profitColor = opp.profit_percent > 0 ? 'profit-positive' : 'profit-negative';
+                    const actionText = opp.profit_percent > 0 ? 'Undervalued' : 'Overvalued';
+                    
+                    return `
+                        <div class="triangle-card ${profitClass} card mb-3 fade-in">
+                            <div class="card-body">
+                                <div class="row align-items-center mb-2">
+                                    <div class="col-md-4">
+                                        <h6 class="text-primary mb-1">${opp.triangle_name}</h6>
+                                        <div class="triangle-path">
+                                            ${opp.base_currency} → ${opp.intermediate_currency} → ${opp.quote_currency}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="price-comparison">
+                                            <div><strong>Actual:</strong> ${opp.actual_price.toFixed(6)}</div>
+                                            <div><strong>Theoretical:</strong> ${opp.theoretical_price.toFixed(6)}</div>
+                                            <div><strong>Difference:</strong> ${opp.price_difference.toFixed(6)}</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-2 text-center">
+                                        <span class="badge bg-warning text-dark fs-6">${Math.abs(opp.profit_percent).toFixed(3)}%</span>
+                                        <br><small class="text-muted">${actionText}</small>
+                                    </div>
+                                    <div class="col-md-2 text-center">
+                                        <strong class="${profitColor}">$${Math.abs(opp.profit_amount).toFixed(2)}</strong>
+                                        <br><small class="text-muted">Profit</small>
+                                    </div>
+                                    <div class="col-md-1 text-end">
+                                        <button class="btn btn-sm btn-outline-info" onclick="showStrategy('${opp.triangle_name}')">
+                                            <i class="fas fa-info"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-12">
+                                        <small class="text-muted">
+                                            Trading Pairs: ${opp.trading_pairs.join(' → ')} | 
+                                            Prices: ${opp.prices.map(p => p.toFixed(6)).join(' → ')} | 
+                                            ${new Date(opp.timestamp).toLocaleTimeString()}
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                container.innerHTML = html;
+                
+                const lastScan = opportunities.length > 0 ? 
+                    new Date(opportunities[0].timestamp).toLocaleTimeString() : 'Never';
+                document.getElementById('lastScan').textContent = `Last scan: ${lastScan}`;
+            }
+
+            updateUI() {
+                document.getElementById('startBtn').disabled = this.isRunning;
+                document.getElementById('stopBtn').disabled = !this.isRunning;
+                document.getElementById('scanBtn').disabled = !this.isRunning;
+            }
+
+            startAutoRefresh() {
+                this.autoRefreshInterval = setInterval(() => {
+                    this.refreshData();
+                }, 10000); // Refresh every 10 seconds
+            }
+
+            stopAutoRefresh() {
+                if (this.autoRefreshInterval) {
+                    clearInterval(this.autoRefreshInterval);
+                    this.autoRefreshInterval = null;
+                }
+            }
+
+            showLoading(show) {
+                document.getElementById('loadingSpinner').style.display = show ? 'inline-block' : 'none';
+            }
+
+            showNotification(message, type) {
+                const notification = document.createElement('div');
+                notification.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+                notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+                notification.innerHTML = `
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                `;
+                
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 5000);
+            }
+        }
+
+        // Global function for strategy modal
+        async function showStrategy(triangleName) {
+            try {
+                const response = await fetch(`/api/triangular/strategy/${triangleName}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const strategy = data.strategy;
+                    const opportunity = data.opportunity;
+                    
+                    alert(`Strategy for ${triangleName}:\n\n` +
+                          `${strategy.description}\n\n` +
+                          `Alternative: ${strategy.alternative}\n\n` +
+                          `Steps:\n${strategy.steps.join('\n')}\n\n` +
+                          `Profit: ${opportunity.profit_percent.toFixed(3)}% ($${Math.abs(opportunity.profit_amount).toFixed(2)})`);
+                } else {
+                    alert('Error getting strategy: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', () => {
+            new TriangularDashboard();
+        });
+    </script>
+</body>
+</html>

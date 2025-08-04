@@ -2,13 +2,15 @@
 
 ## Overview
 
-This is a comprehensive cryptocurrency arbitrage platform featuring two distinct strategies:
+This is a comprehensive cryptocurrency arbitrage platform featuring three distinct strategies:
 
-1. **Cross-Exchange Arbitrage Bot** (Primary) - Monitors price differences between Bitso.com and Gate.io exchanges to identify profitable arbitrage opportunities with proper MXN/USD currency conversion handling.
+1. **Triangular Arbitrage Bot** (Primary) - Exploits price differences across three currency pairs in triangular cycles (e.g., BTC/USDT → ETH/BTC → ETH/USDT) to generate profit from pricing inefficiencies within a single exchange.
 
-2. **Gate.io Cross-Collateral Lending Bot** (Secondary) - Originally designed for internal Gate.io lending arbitrage but limited by API restrictions requiring manual loan management through web interface.
+2. **Cross-Exchange Arbitrage Bot** (Secondary) - Monitors price differences between Bitso.com and Gate.io exchanges to identify profitable arbitrage opportunities with proper MXN/USD currency conversion handling.
 
-The platform prioritizes the cross-exchange strategy due to its full automation capabilities and real market opportunity identification.
+3. **Gate.io Cross-Collateral Lending Bot** (Tertiary) - Originally designed for internal Gate.io lending arbitrage but limited by API restrictions requiring manual loan management through web interface.
+
+The platform now prioritizes triangular arbitrage due to its ability to exploit intra-exchange inefficiencies without cross-exchange transfer delays or currency conversion complexities.
 
 ## User Preferences
 
@@ -29,7 +31,9 @@ The application follows a traditional web application architecture with a Flask 
 ### Backend Components
 
 - **Flask Application** (`app.py`): Main application entry point with dual-arbitrage support
-- **Cross-Exchange Arbitrage Bot** (`bitso_gate_arbitrage.py`): Primary arbitrage logic between Bitso and Gate.io with currency conversion
+- **Triangular Arbitrage Bot** (`triangular_arbitrage.py`): Primary arbitrage logic for intra-exchange triangular opportunities
+- **Triangular API Routes** (`triangular_api_routes.py`): RESTful endpoints for triangular arbitrage control
+- **Cross-Exchange Arbitrage Bot** (`bitso_gate_arbitrage.py`): Secondary arbitrage logic between Bitso and Gate.io with currency conversion
 - **Arbitrage API Routes** (`arbitrage_api_routes.py`): RESTful endpoints for cross-exchange arbitrage control
 - **Gate.io Bot Service** (`gate_bot_service.py`): Secondary cross-collateral lending arbitrage (API-limited)
 - **Gate.io API Routes** (`gate_api_routes.py`): RESTful endpoints for Gate.io lending bot
@@ -39,7 +43,8 @@ The application follows a traditional web application architecture with a Flask 
 
 ### Frontend Components
 
-- **Cross-Exchange Arbitrage Dashboard** (`templates/arbitrage_dashboard.html`): Primary interface for Bitso-Gate.io arbitrage monitoring
+- **Triangular Arbitrage Dashboard** (`templates/triangular_dashboard.html`): Primary interface for triangular arbitrage monitoring
+- **Cross-Exchange Arbitrage Dashboard** (`templates/arbitrage_dashboard.html`): Secondary interface for Bitso-Gate.io arbitrage monitoring
 - **Gate.io Dashboard** (`templates/gate_dashboard.html`): Secondary interface for lending arbitrage (limited functionality)
 - **Static Assets**: CSS styling and JavaScript for real-time updates
 - **Chart Utilities** (`static/js/chart-utils.js`): Performance visualization components

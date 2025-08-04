@@ -6,6 +6,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from gate_bot_service import gate_bot
 from gate_api_routes import gate_api_bp
 from arbitrage_api_routes import arbitrage_api_bp
+from triangular_api_routes import triangular_api_bp
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
@@ -22,16 +23,27 @@ CORS(app)
 # Register Gate.io API blueprint only
 app.register_blueprint(gate_api_bp)
 app.register_blueprint(arbitrage_api_bp)
+app.register_blueprint(triangular_api_bp)
 
 @app.route('/')
-def gate_dashboard():
-    """Gate.io cross-collateral arbitrage dashboard"""
-    return render_template('gate_dashboard.html')
+def index():
+    """Main index page with navigation to different arbitrage strategies"""
+    return render_template('index.html')
 
 @app.route('/arbitrage')
 def arbitrage_dashboard():
     """Cross-exchange arbitrage dashboard"""
     return render_template('arbitrage_dashboard.html')
+
+@app.route('/triangular')
+def triangular_dashboard():
+    """Triangular arbitrage dashboard"""
+    return render_template('triangular_dashboard.html')
+
+@app.route('/gate')
+def gate_dashboard():
+    """Gate.io cross-collateral arbitrage dashboard"""
+    return render_template('gate_dashboard.html')
 
 @app.route('/health')
 def health_check():

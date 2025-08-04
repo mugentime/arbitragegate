@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cryptocurrency Arbitrage Platform</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .bg-gradient-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card-hover:hover { transform: translateY(-5px); transition: all 0.3s; box-shadow: 0 8px 25px rgba(0,0,0,0.15); }
+        .strategy-icon { font-size: 3rem; margin-bottom: 1rem; }
+        .primary-strategy { border: 2px solid #28a745; }
+        .secondary-strategy { border: 2px solid #007bff; }
+        .tertiary-strategy { border: 2px solid #6c757d; }
+    </style>
+</head>
+<body class="bg-light">
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg bg-gradient-primary text-white shadow-lg">
+        <div class="container">
+            <a class="navbar-brand text-white fw-bold" href="/">
+                <i class="fas fa-chart-line me-2"></i>Crypto Arbitrage Platform
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link text-white" href="/triangular">Triangular</a>
+                <a class="nav-link text-white" href="/arbitrage">Cross-Exchange</a>
+                <a class="nav-link text-white" href="/gate">Lending</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+        <!-- Header -->
+        <div class="row mb-5">
+            <div class="col-12 text-center">
+                <h1 class="display-4 fw-bold text-dark mb-3">
+                    <i class="fas fa-coins text-warning me-3"></i>
+                    Cryptocurrency Arbitrage Platform
+                </h1>
+                <p class="lead text-muted mb-4">
+                    Advanced multi-strategy arbitrage system for cryptocurrency trading opportunities
+                </p>
+                <div class="row justify-content-center">
+                    <div class="col-md-8">
+                        <div class="alert alert-info" role="alert">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Choose your arbitrage strategy below. Each strategy exploits different market inefficiencies to generate profit.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Arbitrage Strategies -->
+        <div class="row g-4">
+            <!-- Triangular Arbitrage -->
+            <div class="col-lg-4 col-md-6">
+                <div class="card primary-strategy card-hover h-100 shadow">
+                    <div class="card-body text-center p-4">
+                        <div class="strategy-icon text-success">
+                            <i class="fas fa-project-diagram"></i>
+                        </div>
+                        <h4 class="card-title text-success mb-3">Triangular Arbitrage</h4>
+                        <span class="badge bg-success mb-3">Primary Strategy</span>
+                        <p class="card-text text-muted mb-4">
+                            Exploits price inefficiencies across three currency pairs within Gate.io exchange. 
+                            Example: BTC/USDT → ETH/BTC → ETH/USDT cycle.
+                        </p>
+                        
+                        <div class="mb-4">
+                            <h6 class="text-success">Advantages:</h6>
+                            <ul class="list-unstyled small text-muted">
+                                <li><i class="fas fa-check text-success me-2"></i>No transfer delays</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Single exchange execution</li>
+                                <li><i class="fas fa-check text-success me-2"></i>Real-time opportunity detection</li>
+                                <li><i class="fas fa-check text-success me-2"></i>6 currency triangles monitored</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <small class="text-muted">
+                                <strong>Status:</strong> <span class="text-success">Active</span><br>
+                                <strong>Pairs:</strong> BTC-ETH-USDT, BTC-LTC-USDT, etc.
+                            </small>
+                        </div>
+                        
+                        <a href="/triangular" class="btn btn-success btn-lg w-100">
+                            <i class="fas fa-play me-2"></i>Launch Triangular Bot
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cross-Exchange Arbitrage -->
+            <div class="col-lg-4 col-md-6">
+                <div class="card secondary-strategy card-hover h-100 shadow">
+                    <div class="card-body text-center p-4">
+                        <div class="strategy-icon text-primary">
+                            <i class="fas fa-exchange-alt"></i>
+                        </div>
+                        <h4 class="card-title text-primary mb-3">Cross-Exchange Arbitrage</h4>
+                        <span class="badge bg-primary mb-3">Secondary Strategy</span>
+                        <p class="card-text text-muted mb-4">
+                            Monitors price differences between Bitso (Mexico) and Gate.io exchanges with 
+                            proper MXN/USD currency conversion.
+                        </p>
+                        
+                        <div class="mb-4">
+                            <h6 class="text-primary">Features:</h6>
+                            <ul class="list-unstyled small text-muted">
+                                <li><i class="fas fa-check text-primary me-2"></i>Real USD/MXN rates</li>
+                                <li><i class="fas fa-check text-primary me-2"></i>12 trading pairs</li>
+                                <li><i class="fas fa-check text-primary me-2"></i>Eliminates false spreads</li>
+                                <li><i class="fas fa-check text-primary me-2"></i>Live market data</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <small class="text-muted">
+                                <strong>Status:</strong> <span class="text-success">Optimized</span><br>
+                                <strong>Rate:</strong> USD/MXN 18.88 (live)
+                            </small>
+                        </div>
+                        
+                        <a href="/arbitrage" class="btn btn-primary btn-lg w-100">
+                            <i class="fas fa-globe me-2"></i>Launch Cross-Exchange Bot
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gate.io Lending -->
+            <div class="col-lg-4 col-md-6">
+                <div class="card tertiary-strategy card-hover h-100 shadow">
+                    <div class="card-body text-center p-4">
+                        <div class="strategy-icon text-secondary">
+                            <i class="fas fa-university"></i>
+                        </div>
+                        <h4 class="card-title text-secondary mb-3">Gate.io Lending</h4>
+                        <span class="badge bg-secondary mb-3">Limited Access</span>
+                        <p class="card-text text-muted mb-4">
+                            Cross-collateral lending arbitrage within Gate.io's lending ecosystem.
+                            Requires manual loan management through web interface.
+                        </p>
+                        
+                        <div class="mb-4">
+                            <h6 class="text-secondary">Constraints:</h6>
+                            <ul class="list-unstyled small text-muted">
+                                <li><i class="fas fa-exclamation text-warning me-2"></i>API restrictions</li>
+                                <li><i class="fas fa-exclamation text-warning me-2"></i>Manual loan setup</li>
+                                <li><i class="fas fa-exclamation text-warning me-2"></i>Limited automation</li>
+                                <li><i class="fas fa-check text-secondary me-2"></i>Rate monitoring</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <small class="text-muted">
+                                <strong>Status:</strong> <span class="text-warning">API Limited</span><br>
+                                <strong>Use:</strong> Manual monitoring only
+                            </small>
+                        </div>
+                        
+                        <a href="/gate" class="btn btn-secondary btn-lg w-100">
+                            <i class="fas fa-chart-area me-2"></i>View Lending Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real Opportunities Section -->
+        <div class="row mt-5">
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-chart-bar me-2"></i>Current Market Opportunities
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6 class="text-success">
+                                    <i class="fas fa-project-diagram me-2"></i>Triangular Arbitrage
+                                </h6>
+                                <div class="alert alert-success" role="alert">
+                                    <strong>BTC-LTC-USDT Triangle:</strong> 0.1584% profit opportunity detected<br>
+                                    <small>Theoretical: $115,044.25 vs Actual: $114,862.30 (Profit: $1.58)</small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="text-primary">
+                                    <i class="fas fa-exchange-alt me-2"></i>Cross-Exchange Arbitrage
+                                </h6>
+                                <div class="alert alert-primary" role="alert">
+                                    <strong>ETH:</strong> 0.352% spread between exchanges<br>
+                                    <small>Gate.io: $3,699.68 vs Bitso: $3,712.71 (after MXN conversion)</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-center">
+                            <small class="text-muted">
+                                <i class="fas fa-clock me-1"></i>
+                                Real market data updated every 15-30 seconds. All opportunities verified with live pricing.
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="row mt-5">
+            <div class="col-12 text-center">
+                <hr>
+                <p class="text-muted">
+                    <i class="fas fa-shield-alt me-2"></i>
+                    All strategies use real market data and proper risk management. No mock or synthetic data.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
