@@ -178,51 +178,51 @@ class GateBotService:
             time.sleep(60)  # Update every minute for active strategy
     
     def _update_unified_account_status(self):
-        """Update unified account status and balances"""
-        if not self.connected or not self.unified_api:
+        """Update account balances using Spot API"""
+        if not self.connected or not self.spot_api:
             return
         
         try:
-            # Get unified account info
-            accounts = self.unified_api.list_unified_accounts()
+            # Get spot account balances
+            accounts = self.spot_api.list_spot_accounts()
             self.account_balances = {}
             
             for account in accounts:
-                if account.currency and account.available:
+                if account.currency and (float(account.available) > 0 or float(account.locked) > 0):
                     self.account_balances[account.currency] = {
                         'available': float(account.available),
-                        'freeze': float(account.freeze) if account.freeze else 0,
-                        'borrowed': float(account.borrowed) if account.borrowed else 0,
-                        'interest': float(account.interest) if account.interest else 0
+                        'freeze': float(account.locked) if account.locked else 0,
+                        'borrowed': 0,  # Will be updated from margin positions
+                        'interest': 0
                     }
             
-            logger.debug(f"Updated unified account balances: {len(self.account_balances)} currencies")
+            logger.debug(f"Updated spot account balances: {len(self.account_balances)} currencies")
             
         except GateApiException as e:
-            logger.error(f"Error updating unified account: {e.message}")
+            logger.error(f"Error updating spot account: {e.message}")
             self.account_balances = {}
         except Exception as e:
-            logger.error(f"Error updating unified account: {e}")
+            logger.error(f"Error updating spot account: {e}")
             self.account_balances = {}
     
     def _update_lending_positions(self):
-        """Update active lending positions"""
+        """Update active lending positions from Earn API"""
         if not self.connected or not self.earn_api:
             return
         
         try:
-            # Get current lending positions from UniLoan
-            loans = self.earn_api.list_uni_loans()
+            # Get lending positions from earn products
+            lending_records = self.earn_api.list_lending_records()
             self.lending_positions = []
             
-            for loan in loans:
-                if loan.currency and loan.amount:
+            for record in lending_records:
+                if record.currency and record.amount:
                     position = {
-                        'currency': loan.currency,
-                        'amount': float(loan.amount),
-                        'rate': float(loan.rate) if loan.rate else 0,
-                        'status': loan.status,
-                        'created_at': loan.created_at,
+                        'currency': record.currency,
+                        'amount': float(record.amount),
+                        'rate': float(record.rate) if hasattr(record, 'rate') and record.rate else 0,
+                        'status': record.status if hasattr(record, 'status') else 'ACTIVE',
+                        'created_at': record.lent_at if hasattr(record, 'lent_at') else None,
                         'type': 'LENDING'
                     }
                     self.lending_positions.append(position)
@@ -237,27 +237,38 @@ class GateBotService:
             self.lending_positions = []
     
     def _update_borrowing_positions(self):
-        """Update active borrowing positions"""
-        if not self.connected or not self.unified_api:
+        """Update active borrowing positions from Margin API"""
+        if not self.connected or not self.margin_api:
             return
         
         try:
-            # Get borrowing positions from unified account
+            # Get margin account info
+            margin_account = self.margin_api.get_margin_account()
             self.borrowing_positions = []
             
-            for currency, balance in self.account_balances.items():
-                if balance['borrowed'] > 0:
-                    position = {
-                        'currency': currency,
-                        'amount': balance['borrowed'],
-                        'interest': balance['interest'],
-                        'collateral': balance['available'] + balance['freeze'],
-                        'type': 'BORROWING'
-                    }
-                    self.borrowing_positions.append(position)
+            # Check margin balances for borrowed amounts
+            if hasattr(margin_account, 'balances') and margin_account.balances:
+                for balance in margin_account.balances:
+                    if balance.currency and float(balance.borrowed) > 0:
+                        position = {
+                            'currency': balance.currency,
+                            'amount': float(balance.borrowed),
+                            'interest': float(balance.interest) if hasattr(balance, 'interest') and balance.interest else 0,
+                            'collateral': float(balance.available) + float(balance.locked) if balance.available and balance.locked else 0,
+                            'type': 'BORROWING'
+                        }
+                        self.borrowing_positions.append(position)
+                        
+                        # Update account balances with borrowing info
+                        if balance.currency in self.account_balances:
+                            self.account_balances[balance.currency]['borrowed'] = float(balance.borrowed)
+                            self.account_balances[balance.currency]['interest'] = position['interest']
             
             logger.debug(f"Updated borrowing positions: {len(self.borrowing_positions)}")
             
+        except GateApiException as e:
+            logger.error(f"Error updating borrowing positions: {e.message}")
+            self.borrowing_positions = []
         except Exception as e:
             logger.error(f"Error updating borrowing positions: {e}")
             self.borrowing_positions = []
@@ -334,7 +345,7 @@ class GateBotService:
                 logger.info(f"Simulating borrow: {max_borrow_amount:.6f} {self.asset_b} against {asset_a_balance:.2f} {self.asset_a}")
                 
                 # In real implementation:
-                # self.unified_api.create_unified_loan(currency=self.asset_b, amount=str(max_borrow_amount))
+                # self.margin_api.create_margin_loan(currency=self.asset_b, amount=str(max_borrow_amount))
                 
         except Exception as e:
             logger.error(f"Error increasing exposure: {e}")
@@ -352,7 +363,7 @@ class GateBotService:
                 logger.info(f"Simulating repayment: {repay_amount:.6f} {largest_position['currency']}")
                 
                 # In real implementation:
-                # self.unified_api.repay_unified_loan(currency=largest_position['currency'], amount=str(repay_amount))
+                # self.margin_api.repay_margin_loan(currency=largest_position['currency'], amount=str(repay_amount))
                 
         except Exception as e:
             logger.error(f"Error decreasing exposure: {e}")
@@ -385,7 +396,7 @@ class GateBotService:
             logger.info(f"Emergency repayment: {repay_amount:.6f} {position['currency']}")
             
             # In real implementation:
-            # self.unified_api.repay_unified_loan(currency=position['currency'], amount=str(repay_amount))
+            # self.margin_api.repay_margin_loan(currency=position['currency'], amount=str(repay_amount))
             
         except Exception as e:
             logger.error(f"Error in emergency rebalance: {e}")
@@ -651,8 +662,8 @@ class GateBotService:
     def _get_lending_rate(self, currency: str) -> float:
         """Get current lending rate for a currency"""
         try:
-            # In real implementation, fetch from API
-            # rate = self.earn_api.get_uni_interest_rate(currency=currency)
+            # In real implementation, fetch from earn API
+            # rate = self.earn_api.list_lending_rates()  # Get lending rates
             
             # Demo rates
             rates = {
@@ -669,8 +680,8 @@ class GateBotService:
     def _get_borrowing_rate(self, currency: str) -> float:
         """Get current borrowing rate for a currency"""
         try:
-            # In real implementation, fetch from unified API
-            # rate = self.unified_api.get_unified_estimate_rate(currencies=currency)
+            # In real implementation, fetch from margin API
+            # rate = self.margin_api.get_margin_currency_pairs()  # Get borrowing rates
             
             # Demo rates (typically higher than lending)
             rates = {
