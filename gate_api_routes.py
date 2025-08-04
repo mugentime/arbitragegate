@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from typing import Dict, Any
 import logging
+from datetime import datetime
 from gate_bot_service import gate_bot
 
 logger = logging.getLogger(__name__)
@@ -88,6 +89,54 @@ def stop_bot():
             
     except Exception as e:
         logger.error(f"Error stopping bot: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+@gate_api_bp.route('/wallet', methods=['GET'])
+def get_gate_wallet():
+    """Get Gate.io wallet balance"""
+    try:
+        if not gate_bot.connected:
+            return jsonify({
+                'success': False,
+                'error': 'Gate.io bot not connected. Please start the bot first with API credentials.'
+            })
+        
+        # Get wallet balance from Gate.io
+        wallet_data = gate_bot.get_wallet_balance()
+        
+        if wallet_data:
+            return jsonify({
+                'success': True,
+                'wallet': wallet_data,
+                'timestamp': datetime.now().isoformat()
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'Could not retrieve wallet balance. Check API credentials and permissions.'
+            })
+        
+    except Exception as e:
+        logger.error(f"Error getting Gate.io wallet: {e}")
+        return jsonify({
+            'success': False,
+            'error': f'Wallet access error: {str(e)}'
+        }), 500
+
+@gate_api_bp.route('/status', methods=['GET'])
+def get_gate_status():
+    """Get Gate.io bot status (alias for bot/status)"""
+    try:
+        status = gate_bot.get_status()
+        return jsonify({
+            'success': True,
+            'status': status
+        })
+    except Exception as e:
+        logger.error(f"Error getting Gate.io status: {e}")
         return jsonify({
             'success': False,
             'error': str(e)
