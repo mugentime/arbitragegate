@@ -230,37 +230,47 @@ class GateBotService:
             self.lending_positions = []
     
     def _update_borrowing_positions(self):
-        """Update active borrowing positions from Margin API"""
+        """Update active borrowing positions from Cross-Margin Loans"""
         if not self.connected or not self.margin_api:
             return
         
         try:
-            # Get margin account info
-            margin_account = self.margin_api.list_margin_accounts()
+            # Get cross-margin loan records (the actual borrowing positions)
+            # Try with 'open' status for active loans
+            loan_records = self.margin_api.list_cross_margin_loans(status='open')
             self.borrowing_positions = []
             
-            # Check margin balances for borrowed amounts - list_margin_accounts returns a list
-            if margin_account and isinstance(margin_account, list):
-                for account in margin_account:
-                    if hasattr(account, 'currency') and hasattr(account, 'borrowed') and float(account.borrowed) > 0:
+            if loan_records and isinstance(loan_records, list):
+                for loan in loan_records:
+                    if hasattr(loan, 'currency') and hasattr(loan, 'principal') and float(loan.principal) > 0:
+                        # Calculate total debt (principal + interest)
+                        principal = float(loan.principal)
+                        interest = float(loan.interest) if hasattr(loan, 'interest') and loan.interest else 0
+                        total_debt = principal + interest
+                        
                         position = {
-                            'currency': account.currency,
-                            'amount': float(account.borrowed),
-                            'interest': float(account.interest) if hasattr(account, 'interest') and account.interest else 0,
-                            'collateral': float(account.available) + float(account.locked) if hasattr(account, 'available') and hasattr(account, 'locked') else 0,
-                            'type': 'BORROWING'
+                            'currency': loan.currency,
+                            'amount': total_debt,
+                            'principal': principal,
+                            'interest': interest,
+                            'ltv': float(loan.ltv) if hasattr(loan, 'ltv') and loan.ltv else 0,
+                            'collateral_currency': getattr(loan, 'collateral_currency', 'Multiple'),
+                            'collateral_amount': float(loan.collateral_amount) if hasattr(loan, 'collateral_amount') and loan.collateral_amount else 0,
+                            'status': getattr(loan, 'status', 'ACTIVE'),
+                            'type': 'CROSS_MARGIN_LOAN',
+                            'create_time': getattr(loan, 'create_time', None)
                         }
                         self.borrowing_positions.append(position)
                         
                         # Update account balances with borrowing info
-                        if account.currency in self.account_balances:
-                            self.account_balances[account.currency]['borrowed'] = float(account.borrowed)
-                            self.account_balances[account.currency]['interest'] = position['interest']
+                        if loan.currency in self.account_balances:
+                            self.account_balances[loan.currency]['borrowed'] = total_debt
+                            self.account_balances[loan.currency]['interest'] = interest
             
-            logger.debug(f"Updated borrowing positions: {len(self.borrowing_positions)}")
+            logger.debug(f"Updated cross-margin borrowing positions: {len(self.borrowing_positions)}")
             
         except GateApiException as e:
-            logger.error(f"Error updating borrowing positions: {e.message}")
+            logger.error(f"Error updating cross-margin loans: {e.message}")
             self.borrowing_positions = []
         except Exception as e:
             logger.error(f"Error updating borrowing positions: {e}")
