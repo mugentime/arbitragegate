@@ -191,7 +191,7 @@
                 // Add event delegation for execute trade buttons
                 document.addEventListener('click', (e) => {
                     if (e.target.closest('.execute-trade-btn')) {
-                        this.executeTrade(e.target.closest('.execute-trade-btn'));
+                        this.executeRealTrade(e.target.closest('.execute-trade-btn'));
                     }
                 });
             }
@@ -412,59 +412,68 @@
                 document.getElementById('loadingSpinner').style.display = show ? 'inline-block' : 'none';
             }
 
-            async executeTrade(button) {
+            async executeRealTrade(button) {
+                const opportunityIndex = parseInt(button.dataset.index);
                 const triangleName = button.dataset.triangle;
                 const profit = parseFloat(button.dataset.profit);
                 const profitPercent = parseFloat(button.dataset.percent);
                 const pairs = JSON.parse(button.dataset.pairs);
-                const strategy = button.dataset.strategy;
                 
-                // Show confirmation dialog
+                // Show confirmation dialog for REAL TRADING
                 const confirmation = confirm(
-                    `Execute ${triangleName} arbitrage trade?\n\n` +
-                    `Strategy: ${strategy}\n` +
+                    `🚨 EXECUTE REAL TRIANGULAR ARBITRAGE TRADE?\n\n` +
+                    `Triangle: ${triangleName}\n` +
                     `Expected Profit: $${Math.abs(profit).toFixed(4)} (${Math.abs(profitPercent).toFixed(4)}%)\n` +
                     `Trading Pairs: ${pairs.join(' → ')}\n\n` +
-                    `This will simulate the trade execution with current market prices.`
+                    `⚠️ WARNING: This will place REAL ORDERS on Gate.io using your funds!\n` +
+                    `Make sure you have sufficient balance and understand the risks.\n\n` +
+                    `Continue with REAL trade execution?`
                 );
                 
                 if (!confirmation) return;
                 
+                // Double confirmation for safety
+                const doubleConfirm = confirm(
+                    `FINAL CONFIRMATION:\n\n` +
+                    `You are about to execute a REAL triangular arbitrage trade.\n` +
+                    `This is NOT a simulation - real money will be used.\n\n` +
+                    `Are you absolutely sure you want to proceed?`
+                );
+                
+                if (!doubleConfirm) return;
+                
                 // Disable button during execution
                 button.disabled = true;
-                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Executing...';
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> EXECUTING REAL TRADE...';
                 
                 try {
-                    const response = await fetch('/api/triangular/execute', {
+                    const response = await fetch(`/api/triangular/execute/${opportunityIndex}`, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            triangle_name: triangleName,
-                            trading_pairs: pairs,
-                            strategy: strategy,
-                            expected_profit: profit
-                        })
+                        headers: { 'Content-Type': 'application/json' }
                     });
                     
                     const data = await response.json();
                     
                     if (data.success) {
                         this.showNotification(
-                            `✅ Trade executed successfully!\n` +
+                            `✅ REAL TRADE EXECUTED SUCCESSFULLY!\n` +
                             `Triangle: ${triangleName}\n` +
-                            `Result: ${data.execution_result}\n` +
-                            `Actual Profit: $${data.actual_profit || 'N/A'}`, 
+                            `Trades Executed: ${data.executed_trades?.length || 0}\n` +
+                            `Message: ${data.message}`, 
                             'success'
                         );
+                        
+                        // Refresh opportunities after trade
+                        this.refreshData();
                     } else {
-                        this.showNotification(`❌ Trade execution failed: ${data.error}`, 'danger');
+                        this.showNotification(`❌ REAL TRADE EXECUTION FAILED: ${data.error}`, 'danger');
                     }
                 } catch (error) {
-                    this.showNotification(`❌ Trade execution error: ${error.message}`, 'danger');
+                    this.showNotification(`❌ REAL TRADE ERROR: ${error.message}`, 'danger');
                 } finally {
                     // Re-enable button
                     button.disabled = false;
-                    button.innerHTML = '<i class="fas fa-play"></i>';
+                    button.innerHTML = '<i class="fas fa-rocket"></i> Execute Real Trade';
                 }
             }
 

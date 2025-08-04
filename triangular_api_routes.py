@@ -277,125 +277,33 @@ def get_triangle_strategy(triangle_name):
             'error': str(e)
         }), 500
 
-@triangular_api_bp.route("/execute", methods=["POST"])
-def execute_triangular_trade():
-    """Execute a triangular arbitrage trade (simulation)"""
+@triangular_api_bp.route('/execute/<int:opportunity_index>', methods=['POST'])
+def execute_real_triangular_trade(opportunity_index):
+    """Execute REAL triangular arbitrage trade - NO SIMULATION"""
+    global triangular_bot
+    
     try:
-        data = request.get_json()
+        if not triangular_bot:
+            return jsonify({
+                'success': False,
+                'error': 'Triangular bot not initialized'
+            }), 400
+            
+        if not triangular_bot.spot_api:
+            return jsonify({
+                'success': False,
+                'error': 'Gate.io API credentials required for real trading'
+            }), 400
         
-        if not data:
-            return jsonify({"success": False, "error": "No data provided"})
+        logger.info(f"EXECUTING REAL TRIANGULAR ARBITRAGE for opportunity index: {opportunity_index}")
         
-        triangle_name = data.get("triangle_name")
-        trading_pairs = data.get("trading_pairs", [])
-        strategy = data.get("strategy")
-        expected_profit = data.get("expected_profit", 0)
+        result = triangular_bot.execute_triangular_arbitrage(opportunity_index)
         
-        if not all([triangle_name, trading_pairs, strategy]):
-            return jsonify({"success": False, "error": "Missing required parameters"})
+        return jsonify(result)
         
-        # Simulate trade execution with current market prices
-        execution_result = simulate_trade_execution(triangle_name, trading_pairs, strategy, expected_profit)
-        
+    except Exception as e:
+        logger.error(f"Error executing real triangular trade: {e}")
         return jsonify({
-            "success": True,
-            "message": f"Trade executed for {triangle_name}",
-            "execution_result": execution_result["summary"],
-            "actual_profit": execution_result.get("actual_profit"),
-            "execution_details": execution_result.get("details"),
-            "timestamp": datetime.now().isoformat()
-        })
-        
-    except Exception as e:
-        logger.error(f"Error executing triangular trade: {e}")
-        return jsonify({"success": False, "error": str(e)})
-
-def simulate_trade_execution(triangle_name, trading_pairs, strategy, expected_profit):
-    """Simulate the execution of a triangular arbitrage trade"""
-    try:
-        import requests
-        
-        # Get current market prices for all pairs
-        current_prices = {}
-        for pair in trading_pairs:
-            try:
-                response = requests.get(f"https://api.gateio.ws/api/v4/spot/tickers?currency_pair={pair}", timeout=5)
-                if response.status_code == 200:
-                    data = response.json()[0]
-                    current_prices[pair] = {
-                        "bid": float(data["highest_bid"]),
-                        "ask": float(data["lowest_ask"]),
-                        "last": float(data["last"])
-                    }
-            except Exception as e:
-                logger.warning(f"Could not get price for {pair}: {e}")
-        
-        if len(current_prices) != len(trading_pairs):
-            return {
-                "summary": "Execution failed - could not get all market prices",
-                "actual_profit": 0,
-                "details": "Some trading pairs are unavailable"
-            }
-        
-        # Simulate execution based on strategy
-        initial_capital = 50  # Using $50 as configured
-        execution_steps = []
-        
-        if strategy == "buy_base_direct":
-            # Direct buy strategy
-            pair = trading_pairs[0]  # BTC_USDT
-            buy_price = current_prices[pair]["ask"]
-            btc_amount = initial_capital / buy_price
-            
-            # Calculate final value at theoretical price
-            theoretical_value = btc_amount * (buy_price + abs(expected_profit))
-            actual_profit = theoretical_value - initial_capital
-            
-            summary = f"Bought {btc_amount:.8f} BTC at ${buy_price:.2f}. Expected convergence profit: ${actual_profit:.4f}"
-            execution_steps = [f"Buy {btc_amount:.8f} BTC with ${initial_capital} at ${buy_price:.2f}"]
-            
-        else:
-            # Triangular cycle execution
-            current_amount = initial_capital
-            
-            # Step 1: Buy intermediate currency
-            pair1 = trading_pairs[2]  # ETH_USDT or LTC_USDT
-            buy_price1 = current_prices[pair1]["ask"]
-            intermediate_amount = current_amount / buy_price1
-            pair_currency = pair1.split("_")[0]
-            execution_steps.append(f"Buy {intermediate_amount:.6f} {pair_currency} at ${buy_price1:.2f}")
-            
-            # Step 2: Sell intermediate for BTC
-            pair2 = trading_pairs[1]  # ETH_BTC or LTC_BTC  
-            sell_price2 = current_prices[pair2]["bid"]
-            btc_amount = intermediate_amount * sell_price2
-            execution_steps.append(f"Sell for {btc_amount:.8f} BTC at {sell_price2:.6f}")
-            
-            # Step 3: Sell BTC for USDT
-            pair3 = trading_pairs[0]  # BTC_USDT
-            sell_price3 = current_prices[pair3]["bid"]
-            final_amount = btc_amount * sell_price3
-            execution_steps.append(f"Sell BTC for ${final_amount:.4f} at ${sell_price3:.2f}")
-            
-            actual_profit = final_amount - initial_capital
-            summary = f"Triangular cycle completed. Initial: ${initial_capital}, Final: ${final_amount:.4f}, Profit: ${actual_profit:.4f}"
-        
-        return {
-            "summary": summary,
-            "actual_profit": actual_profit,
-            "details": {
-                "initial_capital": initial_capital,
-                "execution_method": strategy,
-                "current_prices": current_prices,
-                "steps": execution_steps
-            }
-        }
-        
-    except Exception as e:
-        logger.error(f"Error in trade simulation: {e}")
-        return {
-            "summary": f"Execution simulation failed: {str(e)}",
-            "actual_profit": 0,
-            "details": "Error during simulation"
-        }
-
+            'success': False,
+            'error': str(e)
+        }), 500
