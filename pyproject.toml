@@ -20,4 +20,5 @@ dependencies = [
     "psutil>=7.0.0",
     "gate-api>=6.104.3",
     "httpx>=0.28.1",
+    "websocket-client>=1.8.0",
 ]
