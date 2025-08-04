@@ -187,6 +187,13 @@
                 document.getElementById('stopBtn').addEventListener('click', () => this.stopBot());
                 document.getElementById('scanBtn').addEventListener('click', () => this.manualScan());
                 document.getElementById('refreshBtn').addEventListener('click', () => this.refreshData());
+                
+                // Add event delegation for execute trade buttons
+                document.addEventListener('click', (e) => {
+                    if (e.target.closest('.execute-trade-btn')) {
+                        this.executeTrade(e.target.closest('.execute-trade-btn'));
+                    }
+                });
             }
 
             async startBot() {
@@ -348,6 +355,14 @@
                                         <br><small class="text-muted">Profit</small>
                                     </div>
                                     <div class="col-md-1 text-end">
+                                        <button class="btn btn-sm btn-success execute-trade-btn me-2" 
+                                                data-triangle="${opp.triangle_name}"
+                                                data-profit="${opp.profit_amount}"
+                                                data-percent="${opp.profit_percent}"
+                                                data-pairs='${JSON.stringify(opp.trading_pairs)}'
+                                                data-strategy="${opp.strategy.action}">
+                                            <i class="fas fa-play"></i>
+                                        </button>
                                         <button class="btn btn-sm btn-outline-info" onclick="showStrategy('${opp.triangle_name}')">
                                             <i class="fas fa-info"></i>
                                         </button>
@@ -397,10 +412,66 @@
                 document.getElementById('loadingSpinner').style.display = show ? 'inline-block' : 'none';
             }
 
+            async executeTrade(button) {
+                const triangleName = button.dataset.triangle;
+                const profit = parseFloat(button.dataset.profit);
+                const profitPercent = parseFloat(button.dataset.percent);
+                const pairs = JSON.parse(button.dataset.pairs);
+                const strategy = button.dataset.strategy;
+                
+                // Show confirmation dialog
+                const confirmation = confirm(
+                    `Execute ${triangleName} arbitrage trade?\n\n` +
+                    `Strategy: ${strategy}\n` +
+                    `Expected Profit: $${Math.abs(profit).toFixed(4)} (${Math.abs(profitPercent).toFixed(4)}%)\n` +
+                    `Trading Pairs: ${pairs.join(' → ')}\n\n` +
+                    `This will simulate the trade execution with current market prices.`
+                );
+                
+                if (!confirmation) return;
+                
+                // Disable button during execution
+                button.disabled = true;
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Executing...';
+                
+                try {
+                    const response = await fetch('/api/triangular/execute', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            triangle_name: triangleName,
+                            trading_pairs: pairs,
+                            strategy: strategy,
+                            expected_profit: profit
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        this.showNotification(
+                            `✅ Trade executed successfully!\n` +
+                            `Triangle: ${triangleName}\n` +
+                            `Result: ${data.execution_result}\n` +
+                            `Actual Profit: $${data.actual_profit || 'N/A'}`, 
+                            'success'
+                        );
+                    } else {
+                        this.showNotification(`❌ Trade execution failed: ${data.error}`, 'danger');
+                    }
+                } catch (error) {
+                    this.showNotification(`❌ Trade execution error: ${error.message}`, 'danger');
+                } finally {
+                    // Re-enable button
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fas fa-play"></i>';
+                }
+            }
+
             showNotification(message, type) {
                 const notification = document.createElement('div');
                 notification.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
-                notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+                notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px; white-space: pre-line;';
                 notification.innerHTML = `
                     ${message}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -412,7 +483,7 @@
                     if (notification.parentNode) {
                         notification.parentNode.removeChild(notification);
                     }
-                }, 5000);
+                }, 8000);
             }
         }
 
