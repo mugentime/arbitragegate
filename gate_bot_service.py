@@ -783,5 +783,102 @@ class GateBotService:
                 'error': str(e)
             }
 
+    def get_wallet_balance(self):
+        """Get unified account wallet balance from Gate.io API - REAL DATA ONLY"""
+        try:
+            if not self.connected or not self.unified_api:
+                return {
+                    "error": "Not connected to Gate.io API - Please provide API credentials",
+                    "total_balance": "0.00",
+                    "available_balance": "0.00", 
+                    "locked_balance": "0.00",
+                    "balances": []
+                }
+            
+            # Get real unified account balance from Gate.io
+            accounts = self.unified_api.list_unified_accounts()
+            
+            total_balance_usd = 0.0
+            available_balance_usd = 0.0
+            locked_balance_usd = 0.0
+            balances = []
+            
+            # Get current market prices for accurate USD conversion
+            market_prices = {}
+            try:
+                # Get BTC/USDT price
+                btc_ticker = self.spot_api.list_tickers(currency_pair="BTC_USDT")
+                if btc_ticker:
+                    market_prices["BTC"] = float(btc_ticker[0].last)
+                
+                # Get ETH/USDT price  
+                eth_ticker = self.spot_api.list_tickers(currency_pair="ETH_USDT")
+                if eth_ticker:
+                    market_prices["ETH"] = float(eth_ticker[0].last)
+                    
+                # Get LTC/USDT price
+                ltc_ticker = self.spot_api.list_tickers(currency_pair="LTC_USDT")
+                if ltc_ticker:
+                    market_prices["LTC"] = float(ltc_ticker[0].last)
+                    
+            except Exception as e:
+                logger.warning(f"Could not get all market prices: {e}")
+            
+            # Process each currency balance
+            for account in accounts:
+                currency = account.currency
+                available = float(account.available)
+                locked = float(account.freeze)
+                total = available + locked
+                
+                if total > 0.00000001:  # Only show meaningful balances
+                    balances.append({
+                        "currency": currency,
+                        "available": f"{available:.8f}",
+                        "locked": f"{locked:.8f}",
+                        "total": f"{total:.8f}"
+                    })
+                    
+                    # Convert to USD using real market prices
+                    usd_value = 0.0
+                    if currency == "USDT":
+                        usd_value = total
+                    elif currency in market_prices:
+                        usd_value = total * market_prices[currency]
+                    
+                    total_balance_usd += usd_value
+                    available_balance_usd += (available / total) * usd_value if total > 0 else 0
+                    locked_balance_usd += (locked / total) * usd_value if total > 0 else 0
+            
+            return {
+                "total_balance": f"{total_balance_usd:.2f}",
+                "available_balance": f"{available_balance_usd:.2f}",
+                "locked_balance": f"{locked_balance_usd:.2f}",
+                "balances": balances,
+                "account_type": "unified",
+                "market_prices": market_prices,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+        except gate_api.GateApiException as e:
+            logger.error(f"Gate.io API error: {e}")
+            return {
+                "error": f"Gate.io API Error: {e.label}",
+                "total_balance": "0.00",
+                "available_balance": "0.00",
+                "locked_balance": "0.00", 
+                "balances": []
+            }
+        except Exception as e:
+            logger.error(f"Error getting wallet balance: {e}")
+            return {
+                "error": f"Connection error: {str(e)}",
+                "total_balance": "0.00",
+                "available_balance": "0.00",
+                "locked_balance": "0.00",
+                "balances": []
+            }
+
 # Global instance
 gate_bot = GateBotService()
+
