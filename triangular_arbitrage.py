@@ -73,6 +73,9 @@ class TriangularArbitrageBot:
         # Define triangular combinations
         self.triangles = self._initialize_triangles()
         
+        # Validate trading pairs on startup
+        self._validate_trading_pairs()
+        
     def _initialize_triangles(self) -> List[Dict]:
         """Initialize triangular arbitrage combinations"""
         triangles = [
@@ -95,31 +98,50 @@ class TriangularArbitrageBot:
                 'base': 'ETH',
                 'intermediate': 'LTC',
                 'quote': 'USDT',
-                'pairs': ['ETH_USDT', 'LTC_ETH', 'LTC_USDT']
+                'pairs': ['ETH_USDT', 'ETH_LTC', 'LTC_USDT']  # Fixed: ETH_LTC instead of LTC_ETH
             },
             {
                 'name': 'BTC-XRP-USDT',
                 'base': 'BTC',
                 'intermediate': 'XRP',
                 'quote': 'USDT',
-                'pairs': ['BTC_USDT', 'XRP_BTC', 'XRP_USDT']
+                'pairs': ['BTC_USDT', 'BTC_XRP', 'XRP_USDT']  # Fixed: BTC_XRP instead of XRP_BTC
             },
             {
                 'name': 'ETH-XRP-USDT',
                 'base': 'ETH', 
                 'intermediate': 'XRP',
                 'quote': 'USDT',
-                'pairs': ['ETH_USDT', 'XRP_ETH', 'XRP_USDT']
-            },
-            {
-                'name': 'BTC-BCH-USDT',
-                'base': 'BTC',
-                'intermediate': 'BCH',
-                'quote': 'USDT',
-                'pairs': ['BTC_USDT', 'BCH_BTC', 'BCH_USDT']  
+                'pairs': ['ETH_USDT', 'ETH_XRP', 'XRP_USDT']  # Fixed: ETH_XRP instead of XRP_ETH
             }
         ]
         return triangles
+    
+    def _validate_trading_pairs(self):
+        """Validate that all trading pairs exist on Gate.io"""
+        logger.info("Validating trading pairs...")
+        valid_triangles = []
+        
+        for triangle in self.triangles:
+            valid_pairs = []
+            for pair in triangle['pairs']:
+                try:
+                    response = requests.get(f"https://api.gateio.ws/api/v4/spot/tickers?currency_pair={pair}", timeout=5)
+                    if response.status_code == 200:
+                        valid_pairs.append(pair)
+                    else:
+                        logger.warning(f"Invalid pair: {pair} (HTTP {response.status_code})")
+                except Exception as e:
+                    logger.warning(f"Could not validate pair {pair}: {e}")
+            
+            if len(valid_pairs) == 3:  # All pairs valid
+                valid_triangles.append(triangle)
+                logger.info(f"✓ Triangle {triangle['name']} validated with pairs: {valid_pairs}")
+            else:
+                logger.warning(f"✗ Triangle {triangle['name']} has invalid pairs, skipping")
+        
+        self.triangles = valid_triangles
+        logger.info(f"Validated {len(self.triangles)} triangular combinations")
         
     def get_ticker_price(self, pair: str) -> Optional[float]:
         """Get current ticker price for a trading pair"""
@@ -151,10 +173,10 @@ class TriangularArbitrageBot:
             intermediate = triangle['intermediate'] 
             quote = triangle['quote']
             
-            # Map pairs to prices
-            pair_1 = f"{base}_{quote}"      # BTC_USDT
-            pair_2 = f"{intermediate}_{base}"  # ETH_BTC  
-            pair_3 = f"{intermediate}_{quote}" # ETH_USDT
+            # Map pairs to prices (use actual pairs from triangle definition)
+            pair_1 = triangle['pairs'][0]  # BTC_USDT
+            pair_2 = triangle['pairs'][1]  # ETH_BTC or BTC_ETH  
+            pair_3 = triangle['pairs'][2]  # ETH_USDT
             
             price_1 = prices.get(pair_1)  # BTC/USDT
             price_2 = prices.get(pair_2)  # ETH/BTC
@@ -164,8 +186,11 @@ class TriangularArbitrageBot:
                 return None
             
             # Calculate theoretical price via triangular path
-            # BTC/USDT should equal (ETH/USDT) / (ETH/BTC) 
-            theoretical_price = price_3 / price_2
+            # Handle different pair orientations
+            if pair_2.startswith(intermediate):  # ETH_BTC format
+                theoretical_price = price_3 / price_2  # ETH_USDT / ETH_BTC = BTC_USDT
+            else:  # BTC_ETH format  
+                theoretical_price = price_3 * price_2  # ETH_USDT * BTC_ETH = BTC_USDT
             actual_price = price_1
             
             # Calculate profit percentage
