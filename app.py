@@ -3,9 +3,7 @@ import logging
 from flask import Flask, render_template, jsonify, request
 from flask_cors import CORS
 from werkzeug.middleware.proxy_fix import ProxyFix
-from bot_service import BotService
 from gate_bot_service import gate_bot
-from api_routes import api_bp
 from gate_api_routes import gate_api_bp
 
 # Configure logging
@@ -20,22 +18,12 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 # Enable CORS for API endpoints
 CORS(app)
 
-# Initialize bot service
-bot_service = BotService()
-app.bot_service = bot_service  # Make bot_service available to blueprints
-
-# Register API blueprints
-app.register_blueprint(api_bp, url_prefix='/api')
+# Register Gate.io API blueprint only
 app.register_blueprint(gate_api_bp)
 
 @app.route('/')
-def dashboard():
-    """Main dashboard page"""
-    return render_template('dashboard.html')
-
-@app.route('/gate')
 def gate_dashboard():
-    """Gate.io dashboard page"""
+    """Gate.io cross-collateral arbitrage dashboard"""
     return render_template('gate_dashboard.html')
 
 @app.route('/health')
@@ -43,9 +31,8 @@ def health_check():
     """Health check endpoint"""
     return jsonify({
         'status': 'healthy',
-        'binance_bot_status': bot_service.get_status(),
         'gate_bot_status': gate_bot.get_status(),
-        'timestamp': bot_service.get_current_time()
+        'timestamp': gate_bot.get_current_time()
     })
 
 @app.errorhandler(404)
@@ -57,5 +44,5 @@ def internal_error(error):
     return jsonify({'error': 'Internal server error'}), 500
 
 if __name__ == '__main__':
-    logger.info("Starting Binance Flexible Loan Arbitrage Bot Web Interface")
+    logger.info("Starting Gate.io Cross-Collateral Lending Arbitrage Bot")
     app.run(host='0.0.0.0', port=5000, debug=True)

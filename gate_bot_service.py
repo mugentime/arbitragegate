@@ -699,6 +699,11 @@ class GateBotService:
         """Get trade history"""
         return self.trade_history
     
+    def get_current_time(self) -> str:
+        """Get current time as ISO string"""
+        from datetime import datetime
+        return datetime.now().isoformat()
+    
     def get_stats(self) -> Dict[str, Any]:
         """Get bot statistics"""
         self._update_stats()
