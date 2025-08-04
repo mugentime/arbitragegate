@@ -65,10 +65,10 @@ class TriangularArbitrageBot:
         self.monitor_thread = None
         
         # Configuration
-        self.min_profit_percent = 5.0  # Minimum $50 profit threshold (5% on $1000)
+        self.min_profit_percent = 0.1  # Minimum 0.1% profit threshold for $50 capital
         self.max_opportunities = 10
         self.update_interval = 15  # seconds
-        self.trading_amount = 1000  # USDT equivalent for calculations
+        self.trading_amount = 50  # USDT equivalent for calculations - minimum capital
         
         # Define triangular combinations
         self.triangles = self._initialize_triangles()
@@ -199,9 +199,8 @@ class TriangularArbitrageBot:
             # Calculate profit amount for threshold check
             profit_amount_abs = abs((theoretical_price - actual_price) * (self.trading_amount / actual_price))
             
-            # Only consider opportunities with minimum $50 profit potential
-            min_profit_usd = 50.0
-            if profit_amount_abs < min_profit_usd:
+            # Only consider opportunities above minimum percentage threshold
+            if abs(profit_percent) < self.min_profit_percent:
                 return None
                 
             # Calculate profit amount for given trading size
