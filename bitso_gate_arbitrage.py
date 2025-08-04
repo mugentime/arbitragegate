@@ -1,6 +1,7 @@
 """
 Bitso-Gate.io Cross-Exchange Arbitrage Bot
 Monitors price differences between Bitso.com and Gate.io for profitable arbitrage opportunities
+Handles MXN/USD currency conversion to identify real arbitrage opportunities
 """
 
 import logging
@@ -144,14 +145,83 @@ class GateAPI:
             logger.error(f"Error getting Gate.io currency pairs: {e}")
             return []
 
+class CurrencyConverter:
+    """Handles currency conversion between MXN and USD"""
+    
+    def __init__(self):
+        self.usd_mxn_rate = None
+        self.last_update = None
+        self.update_interval = 300  # Update exchange rate every 5 minutes
+        
+    def get_usd_mxn_rate(self) -> float:
+        """Get current USD/MXN exchange rate"""
+        now = datetime.now()
+        
+        # Update rate if needed
+        if (self.usd_mxn_rate is None or 
+            self.last_update is None or 
+            (now - self.last_update).seconds > self.update_interval):
+            
+            self._update_exchange_rate()
+            
+        return self.usd_mxn_rate or 18.0  # Fallback rate
+    
+    def _update_exchange_rate(self):
+        """Update USD/MXN exchange rate from API"""
+        try:
+            # Try multiple sources for exchange rate
+            sources = [
+                "https://api.exchangerate-api.com/v4/latest/USD",
+                "https://api.fixer.io/latest?base=USD&symbols=MXN",
+                "https://api.currencylayer.com/live?access_key=free&currencies=MXN&source=USD"
+            ]
+            
+            for source in sources:
+                try:
+                    response = requests.get(source, timeout=5)
+                    if response.status_code == 200:
+                        data = response.json()
+                        
+                        # Parse different API formats
+                        if 'rates' in data and 'MXN' in data['rates']:
+                            self.usd_mxn_rate = float(data['rates']['MXN'])
+                            self.last_update = datetime.now()
+                            logger.info(f"Updated USD/MXN rate: {self.usd_mxn_rate:.4f}")
+                            return
+                            
+                except Exception as e:
+                    logger.debug(f"Failed to get rate from {source}: {e}")
+                    continue
+                    
+            # If all sources fail, use a reasonable fallback
+            if self.usd_mxn_rate is None:
+                self.usd_mxn_rate = 18.0  # Approximate USD/MXN rate
+                logger.warning(f"Using fallback USD/MXN rate: {self.usd_mxn_rate}")
+                
+        except Exception as e:
+            logger.error(f"Error updating exchange rate: {e}")
+            if self.usd_mxn_rate is None:
+                self.usd_mxn_rate = 18.0
+    
+    def mxn_to_usd(self, mxn_amount: float) -> float:
+        """Convert MXN to USD"""
+        rate = self.get_usd_mxn_rate()
+        return mxn_amount / rate
+    
+    def usd_to_mxn(self, usd_amount: float) -> float:
+        """Convert USD to MXN"""
+        rate = self.get_usd_mxn_rate()
+        return usd_amount * rate
+
 class CrossExchangeArbitrageBot:
-    """Main arbitrage bot class"""
+    """Main arbitrage bot class with currency conversion support"""
     
     def __init__(self, bitso_key: Optional[str] = None, bitso_secret: Optional[str] = None,
                  gate_key: Optional[str] = None, gate_secret: Optional[str] = None):
         
         self.bitso = BitsoAPI(bitso_key, bitso_secret)
         self.gate = GateAPI(gate_key, gate_secret)
+        self.currency_converter = CurrencyConverter()
         
         self.common_pairs = {}
         self.opportunities = []
@@ -162,6 +232,7 @@ class CrossExchangeArbitrageBot:
         self.min_spread_percent = 0.5  # Minimum 0.5% spread to consider
         self.max_opportunities = 20
         self.update_interval = 30  # seconds
+        self.apply_currency_conversion = True  # Enable currency conversion by default
         
         # Pair mapping between exchanges
         self.pair_mapping = self._initialize_pair_mapping()
@@ -206,7 +277,7 @@ class CrossExchangeArbitrageBot:
         return common
     
     def calculate_arbitrage_opportunity(self, bitso_pair: str, gate_pair: str) -> Optional[ArbitrageOpportunity]:
-        """Calculate arbitrage opportunity for a pair"""
+        """Calculate arbitrage opportunity for a pair with currency conversion"""
         
         # Get price data from both exchanges
         bitso_ticker = self.bitso.get_ticker(bitso_pair)
@@ -216,14 +287,30 @@ class CrossExchangeArbitrageBot:
             return None
             
         try:
-            # Extract prices
-            bitso_price = float(bitso_ticker.get('last', 0))
-            gate_price = float(gate_ticker.get('last', 0))
+            # Extract raw prices
+            bitso_price_raw = float(bitso_ticker.get('last', 0))
+            gate_price_raw = float(gate_ticker.get('last', 0))
             
-            if bitso_price <= 0 or gate_price <= 0:
+            if bitso_price_raw <= 0 or gate_price_raw <= 0:
                 return None
             
-            # Calculate spread
+            # Apply currency conversion if needed
+            if self.apply_currency_conversion and bitso_pair.endswith('_mxn'):
+                # Convert Bitso MXN price to USD for comparison
+                bitso_price_usd = self.currency_converter.mxn_to_usd(bitso_price_raw)
+                gate_price_usd = gate_price_raw  # Gate.io prices are in USDT (≈ USD)
+                
+                # Use USD prices for comparison
+                bitso_price = bitso_price_usd
+                gate_price = gate_price_usd
+                
+                logger.debug(f"{bitso_pair}: Bitso MXN {bitso_price_raw:.4f} → USD {bitso_price_usd:.4f}, Gate.io USD {gate_price_usd:.4f}")
+            else:
+                # Use raw prices if no conversion needed
+                bitso_price = bitso_price_raw
+                gate_price = gate_price_raw
+            
+            # Calculate spread using converted prices
             if bitso_price > gate_price:
                 # Buy on Gate.io, sell on Bitso
                 spread_percent = ((bitso_price - gate_price) / gate_price) * 100
@@ -327,6 +414,8 @@ class CrossExchangeArbitrageBot:
             'opportunities_found': len(self.opportunities),
             'min_spread_percent': self.min_spread_percent,
             'update_interval': self.update_interval,
+            'currency_conversion_enabled': self.apply_currency_conversion,
+            'usd_mxn_rate': self.currency_converter.get_usd_mxn_rate(),
             'last_scan': datetime.now().isoformat() if self.opportunities else None
         }
         

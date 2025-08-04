@@ -39,6 +39,8 @@ def start_arbitrage_bot():
             arbitrage_bot.update_interval = int(request_data['update_interval'])
         if 'max_opportunities' in request_data:
             arbitrage_bot.max_opportunities = int(request_data['max_opportunities'])
+        if 'apply_currency_conversion' in request_data:
+            arbitrage_bot.apply_currency_conversion = bool(request_data['apply_currency_conversion'])
         
         # Start monitoring
         arbitrage_bot.start_monitoring()
@@ -180,6 +182,8 @@ def update_arbitrage_config():
             arbitrage_bot.update_interval = int(request_data['update_interval'])
         if 'max_opportunities' in request_data:
             arbitrage_bot.max_opportunities = int(request_data['max_opportunities'])
+        if 'apply_currency_conversion' in request_data:
+            arbitrage_bot.apply_currency_conversion = bool(request_data['apply_currency_conversion'])
             
         return jsonify({
             'success': True,
@@ -187,7 +191,8 @@ def update_arbitrage_config():
             'config': {
                 'min_spread_percent': arbitrage_bot.min_spread_percent,
                 'update_interval': arbitrage_bot.update_interval,
-                'max_opportunities': arbitrage_bot.max_opportunities
+                'max_opportunities': arbitrage_bot.max_opportunities,
+                'apply_currency_conversion': arbitrage_bot.apply_currency_conversion
             }
         })
         

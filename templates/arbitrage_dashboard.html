@@ -73,17 +73,25 @@
                             <div class="col-md-6">
                                 <h6>Bot Settings</h6>
                                 <div class="row g-2 mb-3">
-                                    <div class="col-4">
+                                    <div class="col-3">
                                         <label class="form-label small">Min Spread %</label>
                                         <input type="number" class="form-control" id="minSpread" value="0.5" step="0.1" min="0">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-3">
                                         <label class="form-label small">Update Interval (s)</label>
                                         <input type="number" class="form-control" id="updateInterval" value="30" min="10">
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-3">
                                         <label class="form-label small">Max Opportunities</label>
                                         <input type="number" class="form-control" id="maxOpportunities" value="20" min="5" max="100">
+                                    </div>
+                                    <div class="col-3">
+                                        <div class="form-check mt-4">
+                                            <input class="form-check-input" type="checkbox" id="currencyConversion" checked>
+                                            <label class="form-check-label small" for="currencyConversion">
+                                                MXN/USD Conversion
+                                            </label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -139,9 +147,9 @@
             <div class="col-lg-3 col-md-6 mb-3">
                 <div class="card card-hover shadow-sm h-100">
                     <div class="card-body text-center">
-                        <i class="fas fa-coins fa-2x text-info mb-2"></i>
-                        <h3 class="card-title" id="totalProfit">$0.00</h3>
-                        <p class="card-text text-muted">Potential Profit</p>
+                        <i class="fas fa-exchange-alt fa-2x text-info mb-2"></i>
+                        <h3 class="card-title" id="exchangeRate">0.00</h3>
+                        <p class="card-text text-muted">USD/MXN Rate</p>
                     </div>
                 </div>
             </div>
@@ -201,7 +209,8 @@
                         gate_api_secret: document.getElementById('gateSecret').value || null,
                         min_spread_percent: parseFloat(document.getElementById('minSpread').value),
                         update_interval: parseInt(document.getElementById('updateInterval').value),
-                        max_opportunities: parseInt(document.getElementById('maxOpportunities').value)
+                        max_opportunities: parseInt(document.getElementById('maxOpportunities').value),
+                        apply_currency_conversion: document.getElementById('currencyConversion').checked
                     };
 
                     const response = await fetch('/api/arbitrage/start', {
@@ -288,10 +297,16 @@
                 this.isRunning = status.running;
                 document.getElementById('commonPairs').textContent = status.common_pairs || 0;
                 document.getElementById('opportunitiesCount').textContent = status.opportunities_found || 0;
+                document.getElementById('exchangeRate').textContent = status.usd_mxn_rate ? status.usd_mxn_rate.toFixed(2) : '0.00';
                 
                 const statusBadge = document.getElementById('statusBadge');
                 statusBadge.innerHTML = `<i class="fas fa-circle me-1"></i>${status.running ? 'Running' : 'Stopped'}`;
                 statusBadge.className = `badge ${status.running ? 'bg-success' : 'bg-secondary'}`;
+
+                // Update currency conversion checkbox
+                if (status.currency_conversion_enabled !== undefined) {
+                    document.getElementById('currencyConversion').checked = status.currency_conversion_enabled;
+                }
 
                 this.updateUI();
             }
@@ -307,16 +322,13 @@
                         </div>
                     `;
                     document.getElementById('bestSpread').textContent = '0.00%';
-                    document.getElementById('totalProfit').textContent = '$0.00';
                     return;
                 }
 
                 // Calculate statistics
                 const bestSpread = Math.max(...opportunities.map(o => o.spread_percent));
-                const totalProfit = opportunities.reduce((sum, o) => sum + o.profit_potential, 0);
-
+                
                 document.getElementById('bestSpread').textContent = `${bestSpread.toFixed(2)}%`;
-                document.getElementById('totalProfit').textContent = `$${totalProfit.toFixed(4)}`;
 
                 // Generate opportunities HTML
                 const html = opportunities.map(opp => {

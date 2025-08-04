@@ -2,7 +2,13 @@
 
 ## Overview
 
-This is a Gate.io Cross-Collateral Lending Arbitrage Bot - a Flask-based web application that automates internal cryptocurrency arbitrage operations within Gate.io's lending ecosystem. The bot implements a sophisticated cross-collateral strategy where it divides capital between two assets, lends both assets, and uses cross-collateral borrowing to maintain controlled exposure while profiting from interest rate differentials.
+This is a comprehensive cryptocurrency arbitrage platform featuring two distinct strategies:
+
+1. **Cross-Exchange Arbitrage Bot** (Primary) - Monitors price differences between Bitso.com and Gate.io exchanges to identify profitable arbitrage opportunities with proper MXN/USD currency conversion handling.
+
+2. **Gate.io Cross-Collateral Lending Bot** (Secondary) - Originally designed for internal Gate.io lending arbitrage but limited by API restrictions requiring manual loan management through web interface.
+
+The platform prioritizes the cross-exchange strategy due to its full automation capabilities and real market opportunity identification.
 
 ## User Preferences
 
@@ -22,32 +28,40 @@ The application follows a traditional web application architecture with a Flask 
 
 ### Backend Components
 
-- **Flask Application** (`app.py`): Main application entry point with dual-exchange support (Binance + Gate.io)
-- **Gate.io Bot Service** (`gate_bot_service.py`): Core cross-collateral lending arbitrage logic with Gate.io API integration
-- **Gate.io API Routes** (`gate_api_routes.py`): RESTful endpoints for Gate.io bot control and status
-- **Binance Bot Service** (`bot_service.py`): Legacy Binance arbitrage implementation (geo-restricted)
-- **API Routes** (`api_routes.py`): RESTful endpoints for Binance bot (demo mode)
+- **Flask Application** (`app.py`): Main application entry point with dual-arbitrage support
+- **Cross-Exchange Arbitrage Bot** (`bitso_gate_arbitrage.py`): Primary arbitrage logic between Bitso and Gate.io with currency conversion
+- **Arbitrage API Routes** (`arbitrage_api_routes.py`): RESTful endpoints for cross-exchange arbitrage control
+- **Gate.io Bot Service** (`gate_bot_service.py`): Secondary cross-collateral lending arbitrage (API-limited)
+- **Gate.io API Routes** (`gate_api_routes.py`): RESTful endpoints for Gate.io lending bot
+- **Currency Converter**: Real-time USD/MXN exchange rate handling for accurate arbitrage detection
 - **Configuration** (`config.py`): Environment-based configuration management
 - **Main Entry** (`main.py`): Application startup script
 
 ### Frontend Components
 
-- **Gate.io Dashboard** (`templates/gate_dashboard.html`): Primary interface for cross-collateral arbitrage strategy
-- **Binance Dashboard** (`templates/dashboard.html`): Legacy interface (geo-restricted, demo mode)
+- **Cross-Exchange Arbitrage Dashboard** (`templates/arbitrage_dashboard.html`): Primary interface for Bitso-Gate.io arbitrage monitoring
+- **Gate.io Dashboard** (`templates/gate_dashboard.html`): Secondary interface for lending arbitrage (limited functionality)
 - **Static Assets**: CSS styling and JavaScript for real-time updates
 - **Chart Utilities** (`static/js/chart-utils.js`): Performance visualization components
-- **Dashboard Logic**: Frontend state management and dual-API interactions
+- **Dashboard Logic**: Frontend state management with currency conversion controls
 
 ### External Integration
 
-- **Gate.io API**: Primary integration through the `gate-api` library for:
-  - Cross-collateral lending and borrowing
+- **Bitso API**: Primary exchange integration for Mexican market with MXN pairs
+  - Public market data access (no authentication required for price monitoring)
+  - Support for BTC, ETH, LTC, XRP, BCH, BAT, MANA, DAI, USDC trading pairs
+  - MXN-denominated pricing requiring currency conversion
+
+- **Gate.io API**: Secondary exchange integration through the `gate-api` library for:
+  - USDT-based trading pairs for price comparison
+  - Cross-collateral lending and borrowing (limited API access)
   - Unified account management
-  - Internal rate arbitrage execution
-  - Multi-asset position monitoring
   - No geographic restrictions
 
-- **Binance API**: Secondary integration (geo-restricted) through the `python-binance` library
+- **Currency Conversion APIs**: Real-time USD/MXN exchange rates from multiple sources:
+  - ExchangeRate-API
+  - Fixer.io
+  - Fallback rate protection
 
 ## Data Flow
 
