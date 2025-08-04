@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gate.io Arbitrage Bot Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Header -->
+        <div class="row">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                    <div>
+                        <h1 class="h3 mb-0">
+                            <i class="fas fa-chart-line text-success me-2"></i>
+                            Gate.io Arbitrage Bot Dashboard
+                        </h1>
+                        <small class="text-muted">No Geographic Restrictions</small>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="me-3">
+                            <span class="badge bg-success" id="connection-status">Disconnected</span>
+                        </div>
+                        <div>
+                            <small class="text-muted">Last Update: </small>
+                            <span id="last-update">Never</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exchange Selection -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Select Exchange</h5>
+                        <div class="btn-group" role="group">
+                            <input type="radio" class="btn-check" name="exchange" id="binance" value="binance">
+                            <label class="btn btn-outline-primary" for="binance">
+                                <i class="fas fa-circle-exclamation me-1"></i>Binance (Geo-Restricted)
+                            </label>
+                            
+                            <input type="radio" class="btn-check" name="exchange" id="gate" value="gate" checked>
+                            <label class="btn btn-outline-success" for="gate">
+                                <i class="fas fa-globe me-1"></i>Gate.io (Global Access)
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alert Container -->
+        <div id="alert-container"></div>
+
+        <!-- Bot Configuration -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-cog me-2"></i>Bot Configuration
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="gate-api-key" class="form-label">Gate.io API Key</label>
+                                <input type="password" class="form-control" id="gate-api-key" placeholder="Enter your Gate.io API key">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="gate-api-secret" class="form-label">Gate.io API Secret</label>
+                                <input type="password" class="form-control" id="gate-api-secret" placeholder="Enter your Gate.io API secret">
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="max-ltv" class="form-label">Max LTV (%)</label>
+                                <input type="number" class="form-control" id="max-ltv" value="75" min="50" max="90" step="5">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="min-ltv" class="form-label">Min LTV (%)</label>
+                                <input type="number" class="form-control" id="min-ltv" value="50" min="20" max="70" step="5">
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    <input class="form-check-input" type="checkbox" id="auto-rebalance">
+                                    <label class="form-check-label" for="auto-rebalance">
+                                        Auto Rebalance
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-12">
+                                <button id="start-bot" class="btn btn-success me-2">
+                                    <i class="fas fa-play me-1"></i>Start Gate.io Bot
+                                </button>
+                                <button id="stop-bot" class="btn btn-danger me-2" disabled>
+                                    <i class="fas fa-stop me-1"></i>Stop Bot
+                                </button>
+                                <button id="refresh-data" class="btn btn-primary">
+                                    <i class="fas fa-sync-alt me-1"></i>Refresh Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value" id="active-positions">0</div>
+                    <div class="stat-label">Active Positions</div>
+                    <i class="fas fa-coins stat-icon"></i>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value" id="total-debt">$0.00</div>
+                    <div class="stat-label">Total Debt</div>
+                    <i class="fas fa-credit-card stat-icon"></i>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value" id="total-collateral">$0.00</div>
+                    <div class="stat-label">Total Collateral</div>
+                    <i class="fas fa-shield-alt stat-icon"></i>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value" id="average-ltv">0.00%</div>
+                    <div class="stat-label">Average LTV</div>
+                    <i class="fas fa-percentage stat-icon"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Tabs -->
+        <div class="card">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs" id="main-tabs">
+                    <li class="nav-item">
+                        <a class="nav-link active" id="positions-tab" data-bs-toggle="tab" href="#positions">
+                            <i class="fas fa-list me-1"></i>Active Positions
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="opportunities-tab" data-bs-toggle="tab" href="#opportunities">
+                            <i class="fas fa-search-dollar me-1"></i>Opportunities
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="history-tab" data-bs-toggle="tab" href="#history">
+                            <i class="fas fa-history me-1"></i>Trade History
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="main-tab-content">
+                    <!-- Active Positions Tab -->
+                    <div class="tab-pane fade show active" id="positions">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="mb-0">Active Margin Positions</h5>
+                            <button id="refresh-positions" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-sync-alt me-1"></i>Refresh
+                            </button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Position ID</th>
+                                        <th>Pair</th>
+                                        <th>Debt Amount</th>
+                                        <th>Collateral Amount</th>
+                                        <th>Current LTV</th>
+                                        <th>Risk Level</th>
+                                        <th>Hourly Rate</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="positions-table">
+                                    <tr>
+                                        <td colspan="8" class="text-center text-muted">No positions found. Start the bot to load positions.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Opportunities Tab -->
+                    <div class="tab-pane fade" id="opportunities">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="mb-0">Arbitrage Opportunities</h5>
+                            <button id="refresh-opportunities" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-sync-alt me-1"></i>Refresh
+                            </button>
+                        </div>
+                        <div class="row" id="opportunities-container">
+                            <div class="col-12">
+                                <div class="text-center text-muted py-4">
+                                    <i class="fas fa-search-dollar fa-3x mb-3"></i>
+                                    <p>No arbitrage opportunities found. Start the bot to analyze positions.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Trade History Tab -->
+                    <div class="tab-pane fade" id="history">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="mb-0">Trade History</h5>
+                            <button id="refresh-history" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-sync-alt me-1"></i>Refresh
+                            </button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Trade ID</th>
+                                        <th>Type</th>
+                                        <th>From → To</th>
+                                        <th>Amount</th>
+                                        <th>Profit</th>
+                                        <th>Status</th>
+                                        <th>Timestamp</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-table">
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted">No trades executed yet.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Gate Dashboard JS -->
+    <script>
+        class GateDashboard {
+            constructor() {
+                this.apiBase = '/api/gate';
+                this.botRunning = false;
+                this.selectedExchange = 'gate';
+                this.init();
+            }
+            
+            init() {
+                this.bindEvents();
+                this.loadInitialData();
+                this.startAutoRefresh();
+            }
+            
+            bindEvents() {
+                // Bot controls
+                document.getElementById('start-bot').addEventListener('click', () => this.startBot());
+                document.getElementById('stop-bot').addEventListener('click', () => this.stopBot());
+                document.getElementById('refresh-data').addEventListener('click', () => this.refreshAllData());
+                
+                // Tab refresh buttons
+                document.getElementById('refresh-positions').addEventListener('click', () => this.loadPositions());
+                document.getElementById('refresh-opportunities').addEventListener('click', () => this.loadOpportunities());
+                document.getElementById('refresh-history').addEventListener('click', () => this.loadTradeHistory());
+                
+                // Exchange selection
+                document.querySelectorAll('input[name="exchange"]').forEach(radio => {
+                    radio.addEventListener('change', (e) => {
+                        this.selectedExchange = e.target.value;
+                        this.updateApiBase();
+                        this.showAlert('info', `Switched to ${e.target.value.toUpperCase()} API`);
+                    });
+                });
+            }
+            
+            updateApiBase() {
+                this.apiBase = this.selectedExchange === 'gate' ? '/api/gate' : '/api';
+            }
+            
+            async startBot() {
+                const apiKey = document.getElementById('gate-api-key').value.trim();
+                const apiSecret = document.getElementById('gate-api-secret').value.trim();
+                const maxLtv = parseFloat(document.getElementById('max-ltv').value) / 100;
+                const minLtv = parseFloat(document.getElementById('min-ltv').value) / 100;
+                const autoRebalance = document.getElementById('auto-rebalance').checked;
+                
+                if (!apiKey || !apiSecret) {
+                    this.showAlert('warning', 'Please enter your Gate.io API credentials');
+                    return;
+                }
+                
+                if (maxLtv <= minLtv) {
+                    this.showAlert('warning', 'Max LTV must be greater than Min LTV');
+                    return;
+                }
+                
+                this.setButtonLoading('start-bot', true);
+                
+                try {
+                    const result = await this.apiRequest('/bot/start', 'POST', {
+                        api_key: apiKey,
+                        api_secret: apiSecret,
+                        max_ltv: maxLtv,
+                        min_ltv: minLtv,
+                        auto_rebalance: autoRebalance
+                    });
+                    
+                    if (result.success) {
+                        this.showAlert('success', 'Gate.io bot started successfully! No geographic restrictions.');
+                        this.updateBotStatus(true);
+                        this.refreshAllData();
+                    }
+                } catch (error) {
+                    // Error already handled in apiRequest
+                } finally {
+                    this.setButtonLoading('start-bot', false);
+                }
+            }
+            
+            async stopBot() {
+                this.setButtonLoading('stop-bot', true);
+                
+                try {
+                    const result = await this.apiRequest('/bot/stop', 'POST');
+                    
+                    if (result.success) {
+                        this.showAlert('info', 'Gate.io bot stopped successfully');
+                        this.updateBotStatus(false);
+                    }
+                } catch (error) {
+                    // Error already handled in apiRequest
+                } finally {
+                    this.setButtonLoading('stop-bot', false);
+                }
+            }
+            
+            async apiRequest(endpoint, method = 'GET', data = null) {
+                try {
+                    const config = {
+                        method,
+                        headers: {
+                            'Content-Type': 'application/json',
+                        }
+                    };
+                    
+                    if (data) {
+                        config.body = JSON.stringify(data);
+                    }
+                    
+                    const response = await fetch(`${this.apiBase}${endpoint}`, config);
+                    const result = await response.json();
+                    
+                    if (!response.ok) {
+                        throw new Error(result.error || `HTTP ${response.status}`);
+                    }
+                    
+                    return result;
+                } catch (error) {
+                    console.error(`API request failed: ${endpoint}`, error);
+                    this.showAlert('danger', `API Error: ${error.message}`);
+                    throw error;
+                }
+            }
+            
+            async loadInitialData() {
+                await this.checkBotStatus();
+                await this.loadPositions();
+                await this.loadOpportunities();
+                await this.loadTradeHistory();
+            }
+            
+            async checkBotStatus() {
+                try {
+                    const result = await this.apiRequest('/bot/status');
+                    this.updateBotStatus(result.running);
+                    this.updateConnectionStatus(result.connected);
+                    this.updateLastUpdate(result.last_update);
+                } catch (error) {
+                    this.updateBotStatus(false);
+                    this.updateConnectionStatus(false);
+                }
+            }
+            
+            async loadPositions() {
+                try {
+                    const result = await this.apiRequest('/bot/positions');
+                    this.updatePositionsTable(result.positions || []);
+                    this.updateStatsCards(result.positions || []);
+                } catch (error) {
+                    this.updatePositionsTable([]);
+                }
+            }
+            
+            async loadOpportunities() {
+                try {
+                    const result = await this.apiRequest('/bot/opportunities');
+                    this.updateOpportunitiesContainer(result.opportunities || []);
+                } catch (error) {
+                    this.updateOpportunitiesContainer([]);
+                }
+            }
+            
+            async loadTradeHistory() {
+                try {
+                    const result = await this.apiRequest('/bot/trade_history');
+                    this.updateTradeHistoryTable(result.trades || []);
+                } catch (error) {
+                    this.updateTradeHistoryTable([]);
+                }
+            }
+            
+            updateBotStatus(running) {
+                this.botRunning = running;
+                document.getElementById('start-bot').disabled = running;
+                document.getElementById('stop-bot').disabled = !running;
+            }
+            
+            updateConnectionStatus(connected) {
+                const statusElement = document.getElementById('connection-status');
+                if (connected) {
+                    statusElement.textContent = 'Connected';
+                    statusElement.className = 'badge bg-success';
+                } else {
+                    statusElement.textContent = 'Disconnected';
+                    statusElement.className = 'badge bg-danger';
+                }
+            }
+            
+            updateLastUpdate(lastUpdate) {
+                const element = document.getElementById('last-update');
+                if (lastUpdate) {
+                    const date = new Date(lastUpdate);
+                    element.textContent = date.toLocaleString();
+                } else {
+                    element.textContent = 'Never';
+                }
+            }
+            
+            updatePositionsTable(positions) {
+                const tbody = document.getElementById('positions-table');
+                
+                if (positions.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No positions found.</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = positions.map(pos => `
+                    <tr>
+                        <td><code class="small">${pos.loan_id}</code></td>
+                        <td><strong>${pos.collateral_coin}/${pos.loan_coin}</strong></td>
+                        <td class="text-danger">-${pos.total_debt.toFixed(4)} ${pos.loan_coin}</td>
+                        <td class="text-success">+${pos.collateral_amount.toFixed(6)} ${pos.collateral_coin}</td>
+                        <td>
+                            <span class="badge bg-${this.getLtvBadgeClass(pos.ltv_percentage)}">
+                                ${pos.ltv_percentage.toFixed(2)}%
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge bg-${this.getRiskBadgeClass(pos.risk_level)}">
+                                ${pos.risk_level}
+                            </span>
+                        </td>
+                        <td>${(pos.hourly_rate * 100).toFixed(4)}%</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary" onclick="dashboard.rebalancePosition('${pos.loan_id}')">
+                                <i class="fas fa-balance-scale"></i> Rebalance
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+            
+            updateOpportunitiesContainer(opportunities) {
+                const container = document.getElementById('opportunities-container');
+                
+                if (opportunities.length === 0) {
+                    container.innerHTML = `
+                        <div class="col-12">
+                            <div class="text-center text-muted py-4">
+                                <i class="fas fa-search-dollar fa-3x mb-3"></i>
+                                <p>No arbitrage opportunities found.</p>
+                            </div>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                container.innerHTML = opportunities.map(opp => `
+                    <div class="col-md-6 mb-3">
+                        <div class="card border-success">
+                            <div class="card-body">
+                                <h6 class="card-title text-success">
+                                    <i class="fas fa-arrow-right me-1"></i>
+                                    ${opp.from_coin} → ${opp.to_coin}
+                                </h6>
+                                <div class="row">
+                                    <div class="col-6">
+                                        <small class="text-muted">Rate Spread</small>
+                                        <div><strong>${(opp.rate_spread * 100).toFixed(4)}%</strong></div>
+                                    </div>
+                                    <div class="col-6">
+                                        <small class="text-muted">Expected Profit</small>
+                                        <div class="text-success"><strong>$${opp.expected_profit.toFixed(2)}</strong></div>
+                                    </div>
+                                </div>
+                                <button class="btn btn-sm btn-success mt-2" onclick="dashboard.executeArbitrage('${opp.from_loan_id}', '${opp.to_loan_id}', ${opp.expected_profit})">
+                                    <i class="fas fa-play me-1"></i>Execute Trade
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            updateTradeHistoryTable(trades) {
+                const tbody = document.getElementById('history-table');
+                
+                if (trades.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No trades executed yet.</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = trades.map(trade => `
+                    <tr>
+                        <td><code class="small">${trade.trade_id}</code></td>
+                        <td><span class="badge bg-primary">${trade.type}</span></td>
+                        <td>${trade.from_coin} → ${trade.to_coin}</td>
+                        <td>${trade.amount.toFixed(4)}</td>
+                        <td class="text-success">$${trade.actual_profit.toFixed(2)}</td>
+                        <td><span class="badge bg-success">${trade.status}</span></td>
+                        <td>${new Date(trade.timestamp).toLocaleString()}</td>
+                    </tr>
+                `).join('');
+            }
+            
+            updateStatsCards(positions) {
+                const totalDebt = positions.reduce((sum, pos) => sum + pos.total_debt, 0);
+                const totalCollateral = positions.reduce((sum, pos) => sum + (pos.collateral_amount * 1000), 0); // Rough USD conversion
+                const avgLtv = positions.length > 0 ? positions.reduce((sum, pos) => sum + pos.ltv_percentage, 0) / positions.length : 0;
+                
+                document.getElementById('active-positions').textContent = positions.length;
+                document.getElementById('total-debt').textContent = `$${totalDebt.toFixed(2)}`;
+                document.getElementById('total-collateral').textContent = `$${totalCollateral.toFixed(2)}`;
+                document.getElementById('average-ltv').textContent = `${avgLtv.toFixed(2)}%`;
+            }
+            
+            async refreshAllData() {
+                await this.checkBotStatus();
+                await this.loadPositions();
+                await this.loadOpportunities();
+                await this.loadTradeHistory();
+            }
+            
+            startAutoRefresh() {
+                setInterval(() => {
+                    if (this.botRunning) {
+                        this.refreshAllData();
+                    }
+                }, 30000);
+            }
+            
+            async rebalancePosition(loanId) {
+                try {
+                    const result = await this.apiRequest('/position/rebalance', 'POST', {
+                        loan_id: loanId
+                    });
+                    
+                    if (result.success) {
+                        this.showAlert('success', result.message);
+                        this.loadPositions();
+                    }
+                } catch (error) {
+                    // Error already handled
+                }
+            }
+            
+            async executeArbitrage(fromLoanId, toLoanId, expectedProfit) {
+                try {
+                    const result = await this.apiRequest('/trade/execute', 'POST', {
+                        type: 'RATE_ARBITRAGE',
+                        from_loan_id: fromLoanId,
+                        to_loan_id: toLoanId,
+                        expected_profit: expectedProfit,
+                        amount: 100 // Default amount
+                    });
+                    
+                    if (result.success) {
+                        this.showAlert('success', `Trade executed! Profit: $${result.profit.toFixed(2)}`);
+                        this.refreshAllData();
+                    }
+                } catch (error) {
+                    // Error already handled
+                }
+            }
+            
+            getLtvBadgeClass(ltv) {
+                if (ltv > 75) return 'danger';
+                if (ltv > 60) return 'warning';
+                return 'success';
+            }
+            
+            getRiskBadgeClass(risk) {
+                const riskColors = {
+                    'LOW': 'success',
+                    'MEDIUM': 'warning',
+                    'HIGH': 'danger',
+                    'CRITICAL': 'danger'
+                };
+                return riskColors[risk] || 'secondary';
+            }
+            
+            setButtonLoading(buttonId, loading) {
+                const button = document.getElementById(buttonId);
+                if (loading) {
+                    button.disabled = true;
+                    const icon = button.querySelector('i');
+                    icon.className = 'fas fa-spinner fa-spin me-1';
+                } else {
+                    button.disabled = false;
+                    const icon = button.querySelector('i');
+                    const isStart = buttonId === 'start-bot';
+                    icon.className = isStart ? 'fas fa-play me-1' : 'fas fa-stop me-1';
+                }
+            }
+            
+            showAlert(type, message) {
+                const alertContainer = document.getElementById('alert-container');
+                const alert = document.createElement('div');
+                alert.className = `alert alert-${type} alert-dismissible fade show`;
+                alert.innerHTML = `
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                `;
+                alertContainer.appendChild(alert);
+                
+                // Auto dismiss after 5 seconds
+                setTimeout(() => {
+                    if (alert.parentNode) {
+                        alert.remove();
+                    }
+                }, 5000);
+            }
+        }
+        
+        // Initialize dashboard
+        const dashboard = new GateDashboard();
+    </script>
+</body>
+</html>

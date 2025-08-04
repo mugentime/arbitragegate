@@ -4,7 +4,9 @@ from flask import Flask, render_template, jsonify, request
 from flask_cors import CORS
 from werkzeug.middleware.proxy_fix import ProxyFix
 from bot_service import BotService
+from gate_bot_service import gate_bot
 from api_routes import api_bp
+from gate_api_routes import gate_api_bp
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG)
@@ -22,20 +24,27 @@ CORS(app)
 bot_service = BotService()
 app.bot_service = bot_service  # Make bot_service available to blueprints
 
-# Register API blueprint
+# Register API blueprints
 app.register_blueprint(api_bp, url_prefix='/api')
+app.register_blueprint(gate_api_bp)
 
 @app.route('/')
 def dashboard():
     """Main dashboard page"""
     return render_template('dashboard.html')
 
+@app.route('/gate')
+def gate_dashboard():
+    """Gate.io dashboard page"""
+    return render_template('gate_dashboard.html')
+
 @app.route('/health')
 def health_check():
     """Health check endpoint"""
     return jsonify({
         'status': 'healthy',
-        'bot_status': bot_service.get_status(),
+        'binance_bot_status': bot_service.get_status(),
+        'gate_bot_status': gate_bot.get_status(),
         'timestamp': bot_service.get_current_time()
     })
 

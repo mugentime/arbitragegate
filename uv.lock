@@ -521,6 +521,21 @@ wheels = [
 ]
 
 [[package]]
+name = "gate-api"
+version = "6.104.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "python-dateutil" },
+    { name = "six" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4f/df/5b11c73496aa231512bacdadd6a86af9dff4998746184cee08fb8257ae70/gate_api-6.104.3.tar.gz", hash = "sha256:96e3786544cc27097b419d0e7b092903d86554a46a664a23be87807a9d4b8559", size = 327493 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ab/1b/20484f9e086cc2fd3d81c83b1378958c177fd63ecc47fc8d1c24f94e8847/gate_api-6.104.3-py3-none-any.whl", hash = "sha256:ab00808a18bcd1dc181ebc7931c82ecc0922d7bf4c73cd8fdc7e9385aedcd754", size = 639140 },
+]
+
+[[package]]
 name = "greenlet"
 version = "3.2.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1262,7 +1277,9 @@ dependencies = [
     { name = "flask" },
     { name = "flask-cors" },
     { name = "flask-sqlalchemy" },
+    { name = "gate-api" },
     { name = "gunicorn" },
+    { name = "httpx" },
     { name = "psutil" },
     { name = "psycopg2-binary" },
     { name = "python-binance" },
@@ -1280,7 +1297,9 @@ requires-dist = [
     { name = "flask", specifier = ">=3.1.1" },
     { name = "flask-cors", specifier = ">=6.0.1" },
     { name = "flask-sqlalchemy", specifier = ">=3.1.1" },
+    { name = "gate-api", specifier = ">=6.104.3" },
     { name = "gunicorn", specifier = ">=23.0.0" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "psutil", specifier = ">=7.0.0" },
     { name = "psycopg2-binary", specifier = ">=2.9.10" },
     { name = "python-binance", specifier = ">=1.0.29" },
