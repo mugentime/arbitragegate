@@ -127,6 +127,23 @@ def get_opportunities():
             'error': str(e)
         }), 500
 
+@gate_api_bp.route('/account/balances', methods=['GET'])
+def get_account_balances():
+    """Get account balances"""
+    try:
+        balances = gate_bot.account_balances if hasattr(gate_bot, 'account_balances') else {}
+        return jsonify({
+            'success': True,
+            'balances': balances,
+            'count': len(balances)
+        })
+    except Exception as e:
+        logger.error(f"Error getting balances: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
 @gate_api_bp.route('/bot/trade_history', methods=['GET'])
 def get_trade_history():
     """Get trade history"""

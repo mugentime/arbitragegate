@@ -204,8 +204,8 @@ class GateBotService:
             return
         
         try:
-            # Get lending positions from earn products
-            lending_records = self.earn_api.list_lending_records()
+            # Get lending positions from earn products  
+            lending_records = self.earn_api.list_user_uni_lends()
             self.lending_positions = []
             
             for record in lending_records:
@@ -236,26 +236,26 @@ class GateBotService:
         
         try:
             # Get margin account info
-            margin_account = self.margin_api.get_margin_account()
+            margin_account = self.margin_api.list_margin_accounts()
             self.borrowing_positions = []
             
-            # Check margin balances for borrowed amounts
-            if hasattr(margin_account, 'balances') and margin_account.balances:
-                for balance in margin_account.balances:
-                    if balance.currency and float(balance.borrowed) > 0:
+            # Check margin balances for borrowed amounts - list_margin_accounts returns a list
+            if margin_account and isinstance(margin_account, list):
+                for account in margin_account:
+                    if hasattr(account, 'currency') and hasattr(account, 'borrowed') and float(account.borrowed) > 0:
                         position = {
-                            'currency': balance.currency,
-                            'amount': float(balance.borrowed),
-                            'interest': float(balance.interest) if hasattr(balance, 'interest') and balance.interest else 0,
-                            'collateral': float(balance.available) + float(balance.locked) if balance.available and balance.locked else 0,
+                            'currency': account.currency,
+                            'amount': float(account.borrowed),
+                            'interest': float(account.interest) if hasattr(account, 'interest') and account.interest else 0,
+                            'collateral': float(account.available) + float(account.locked) if hasattr(account, 'available') and hasattr(account, 'locked') else 0,
                             'type': 'BORROWING'
                         }
                         self.borrowing_positions.append(position)
                         
                         # Update account balances with borrowing info
-                        if balance.currency in self.account_balances:
-                            self.account_balances[balance.currency]['borrowed'] = float(balance.borrowed)
-                            self.account_balances[balance.currency]['interest'] = position['interest']
+                        if account.currency in self.account_balances:
+                            self.account_balances[account.currency]['borrowed'] = float(account.borrowed)
+                            self.account_balances[account.currency]['interest'] = position['interest']
             
             logger.debug(f"Updated borrowing positions: {len(self.borrowing_positions)}")
             
