@@ -144,6 +144,27 @@ def get_account_balances():
             'error': str(e)
         }), 500
 
+@gate_api_bp.route('/account/loans', methods=['GET'])
+def get_loan_balances():
+    """Get lending and borrowing positions"""
+    try:
+        lending = gate_bot.lending_positions if hasattr(gate_bot, 'lending_positions') else []
+        borrowing = gate_bot.borrowing_positions if hasattr(gate_bot, 'borrowing_positions') else []
+        
+        return jsonify({
+            'success': True,
+            'lending_positions': lending,
+            'borrowing_positions': borrowing,
+            'lending_count': len(lending),
+            'borrowing_count': len(borrowing)
+        })
+    except Exception as e:
+        logger.error(f"Error getting loan balances: {e}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
 @gate_api_bp.route('/bot/trade_history', methods=['GET'])
 def get_trade_history():
     """Get trade history"""
