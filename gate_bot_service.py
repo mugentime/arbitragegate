@@ -54,14 +54,7 @@ class GateBotService:
             'uptime': 0
         }
         
-        if config.auto_load_config and config.is_configured() and not config.skip_startup_connection:
-            try:
-                if config.binance_api_key and config.binance_api_secret:
-                    self.initialize_client(config.binance_api_key, config.binance_api_secret)
-                    if config.auto_start_bot:
-                        self.start_bot()
-            except Exception as e:
-                logger.error(f"Failed to auto-initialize bot: {e}")
+        # Gate.io bot - no auto-initialization, wait for user credentials
     
     def initialize_client(self, api_key: str, api_secret: str) -> bool:
         """Initialize Gate.io client"""
